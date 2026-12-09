@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-09T20:38:20Z
+Updated: 2026-12-09T20:40:27Z
 
 ## Matches
 ```
@@ -9,12 +9,14 @@ Updated: 2026-12-09T20:38:20Z
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-09T20:38:17Z
+updated: 2026-12-09T20:40:24Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
 github matches          : 0
 0
+brainwallet matches     : 0
+leak matches            : 0
 
 tmux sessions:
   finalize: 1 windows (created Wed Dec  9 21:20:01 2026)
@@ -24,11 +26,12 @@ tmux sessions:
   mtd: 1 windows (created Wed Dec  9 17:23:38 2026)
   mtm: 1 windows (created Wed Dec  9 17:23:38 2026)
   publish: 1 windows (created Wed Dec  9 19:16:36 2026)
-  queue: 1 windows (created Wed Dec  9 18:36:01 2026)
+  queue: 1 windows (created Wed Dec  9 21:39:52 2026)
 
 last queue lines:
   === queue start Wed Dec  9 17:44:02 CET 2026 ===
   === queue2 start Wed Dec  9 18:33:05 CET 2026 ===
   === queue2 start Wed Dec  9 18:35:54 CET 2026 ===
   === queue2 start Wed Dec  9 18:36:01 CET 2026 ===
+  === queue3 start Wed Dec  9 21:39:52 CET 2026 ===
 ```
