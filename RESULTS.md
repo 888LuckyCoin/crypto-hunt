@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-09T22:57:36Z
+Updated: 2026-12-09T22:59:42Z
 
 ## Matches
 ```
@@ -9,7 +9,7 @@ Updated: 2026-12-09T22:57:36Z
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-09T22:57:33Z
+updated: 2026-12-09T22:59:39Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -19,7 +19,6 @@ brainwallet matches     : 0
 leak matches            : 0
 
 tmux sessions:
-  buildrest: 1 windows (created Wed Dec  9 21:50:38 2026)
   codemine: 1 windows (created Wed Dec  9 23:20:32 2026)
   finalize: 1 windows (created Wed Dec  9 21:20:01 2026)
   ghwatch: 1 windows (created Wed Dec  9 21:47:03 2026)
