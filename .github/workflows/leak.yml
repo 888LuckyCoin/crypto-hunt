@@ -1,0 +1,56 @@
+name: leak
+
+on:
+  workflow_dispatch:
+    inputs:
+      shard:
+        description: "shard index"
+        required: true
+        default: "0"
+      shards:
+        description: "total shards"
+        required: true
+        default: "20"
+      query:
+        description: "optional single Sourcegraph query (overrides shard)"
+        required: false
+        default: ""
+
+jobs:
+  leak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: deps
+        run: |
+          python3 -m pip install --quiet numpy bip_utils
+          if [ ! -f targets/union.pfx8.bin ]; then
+            gunzip -c targets/union.pfx8.bin.gz > targets/union.pfx8.bin
+          fi
+          ls -l targets/union.pfx8.bin
+
+      - name: scan
+        env:
+          SHARD: ${{ inputs.shard }}
+          SHARDS: ${{ inputs.shards }}
+          QUERY: ${{ inputs.query }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          echo "shard=$SHARD/$SHARDS query=$QUERY"
+          if [ -n "$QUERY" ]; then
+            python3 src/leakhunt.py --query "$QUERY" --shard 0 --shards 1
+          else
+            python3 src/leakhunt.py --queries leak_queries.txt --shard "$SHARD" --shards "$SHARDS"
+          fi
+          echo "rc=$?"
+
+      - name: upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: leak-${{ inputs.shard }}-${{ github.run_id }}
+          path: matches/
+          if-no-files-found: ignore
