@@ -1,15 +1,15 @@
 # Sourcegraph global-code queries. One per line. Sharded across runners.
+# NOTE: Sourcegraph uses RE2, which does NOT support lookaround. Keep regex simple.
 # WIF (uncompressed 5..., compressed K.../L...)
-context:global /(?<![1-9A-HJ-NP-Za-km-z])5[HJK][1-9A-HJ-NP-Za-km-z]{49}(?![1-9A-HJ-NP-Za-km-z])/ patternType:regexp count:500 fork:yes archived:yes
-context:global /(?<![1-9A-HJ-NP-Za-km-z])[KL][1-9A-HJ-NP-Za-km-z]{51}(?![1-9A-HJ-NP-Za-km-z])/ patternType:regexp count:500 fork:yes archived:yes
+context:global /[5KL][1-9A-HJ-NP-Za-km-z]{50,51}/ patternType:regexp count:500 fork:yes archived:yes
 # explicit private key markers
 context:global /BEGIN[ _]BITCOIN[ _]PRIVATE[ _]KEY/ patternType:regexp count:500 fork:yes archived:yes
 context:global /private[_ -]?key["' :=]+[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /priv[_ -]?key["' :=]+[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /secret[_ -]?key["' :=]+[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /PRIVATE_KEY[ =:]+[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
-context:global /privateKey["']?\s*[:=]\s*["']?[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
-context:global /private_key\s*=\s*["']?[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
+context:global /privateKey["']?[:=]["']?[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
+context:global /private_key[ =:]["']?[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /PRIVKEY[ =:]+[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /WIF[ =:]+[5KL][1-9A-HJ-NP-Za-km-z]{50,51}/ patternType:regexp count:500 fork:yes archived:yes
 # extended private keys
@@ -20,31 +20,29 @@ context:global /tprv[1-9A-HJ-NP-Za-km-z]{100,120}/ patternType:regexp count:500 
 # BIP38 encrypted keys
 context:global /6P[1-9A-HJ-NP-Za-km-z]{56}/ patternType:regexp count:500 fork:yes archived:yes
 # wallet dumps / keystore
-context:global /"ciphertext"\s*:\s*"[0-9a-f]{64,}/ patternType:regexp count:500 fork:yes archived:yes
-context:global /"crypto"\s*:\s*\{[^}]{0,400}"cipher"/ patternType:regexp count:500 fork:yes archived:yes
+context:global /"ciphertext"[ ]*:[ ]*"[0-9a-f]{64,}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /wallet\.dat/ patternType:regexp count:500 fork:yes archived:yes
 # mnemonics next to key material
 context:global /mnemonic["' :=]+([a-z]+ ){11,23}[a-z]+/ patternType:regexp count:500 fork:yes archived:yes
 context:global /seed[_ ]?phrase["' :=]+([a-z]+ ){11,23}[a-z]+/ patternType:regexp count:500 fork:yes archived:yes
 # hex key in common config formats
-context:global /BITCOIN_PRIVATE_KEY\s*=\s*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
-context:global /BTC_PRIVATE_KEY\s*=\s*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
-context:global /DOGE_PRIVATE_KEY\s*=\s*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
-context:global /LTC_PRIVATE_KEY\s*=\s*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
+context:global /BITCOIN_PRIVATE_KEY[ ]*=[ ]*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
+context:global /BTC_PRIVATE_KEY[ ]*=[ ]*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
+context:global /DOGE_PRIVATE_KEY[ ]*=[ ]*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
+context:global /LTC_PRIVATE_KEY[ ]*=[ ]*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
 # eth keys reused as btc keys
 context:global /0x[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
-context:global /privateKey\s*=\s*"0x[0-9a-fA-F]{64}"/ patternType:regexp count:500 fork:yes archived:yes
+context:global /privateKey[ ]*=[ ]*"0x[0-9a-fA-F]{64}"/ patternType:regexp count:500 fork:yes archived:yes
 # raw 64-hex assigned to a key-ish name
-context:global /(key|secret|priv)[A-Za-z_]*\s*[:=]\s*[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
+context:global /(key|secret|priv)[A-Za-z_]*[ ]*[:=][ ]*["']?[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /<key>[0-9a-fA-F]{64}<\/key>/ patternType:regexp count:500 fork:yes archived:yes
 # test vectors often leak real keys
 context:global /privkey[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /priv_key[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
-# paper wallets / QR payloads
-context:global /bitcoin:1[1-9A-HJ-NP-Za-km-z]{25,34}\?amount/ patternType:regexp count:500 fork:yes archived:yes
 # bitcoin core wallet dump
 context:global /# Wallet dump created by Bitcoin/ patternType:regexp count:500 fork:yes archived:yes
 context:global /ckey[0-9A-HJ-NP-Za-km-z]{40,60}/ patternType:regexp count:500 fork:yes archived:yes
 # electrum / android keystore
-context:global /"xprv"[^}]{0,300}/ patternType:regexp count:500 fork:yes archived:yes
 context:global /seed_version/ patternType:regexp count:500 fork:yes archived:yes
+# 64 hex on its own, near a wallet keyword
+context:global /[0-9a-fA-F]{64}/ patternType:regexp count:500 fork:yes archived:yes
