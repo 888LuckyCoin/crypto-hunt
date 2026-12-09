@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-09T19:29:10Z
+Updated: 2026-12-09T19:31:15Z
 
 ## Matches
 ```
@@ -9,7 +9,7 @@ Updated: 2026-12-09T19:29:10Z
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-09T19:29:09Z
+updated: 2026-12-09T19:31:14Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -17,6 +17,7 @@ github matches          : 0
 0
 
 tmux sessions:
+  fulldumps: 1 windows (created Wed Dec  9 20:30:01 2026)
   ghwatch: 1 windows (created Wed Dec  9 18:49:02 2026)
   mtd: 1 windows (created Wed Dec  9 17:23:38 2026)
   mtm: 1 windows (created Wed Dec  9 17:23:38 2026)
