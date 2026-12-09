@@ -39,7 +39,10 @@ jobs:
           if [ ! -f targets/union.pfx8.bin ]; then
             gunzip -c targets/union.pfx8.bin.gz > targets/union.pfx8.bin
           fi
-          ls -l targets/union.pfx8.bin
+          if [ ! -f targets/union.tap.bin ] && [ -f targets/union.tap.bin.gz ]; then
+            gunzip -c targets/union.tap.bin.gz > targets/union.tap.bin
+          fi
+          ls -l targets/union.pfx8.bin targets/union.tap.bin 2>/dev/null
           python3 -c "import os;print('prefixes', os.path.getsize('targets/union.pfx8.bin')//8)"
 
       - name: build
@@ -57,7 +60,8 @@ jobs:
           set -o pipefail
           echo "mode=$MODE start=$START count=$COUNT eb=$EB"
           date -u +"start %F %T UTC"
-          UNION_PFX="$PWD/targets/union.pfx8.bin" OMP_NUM_THREADS=4 \
+          UNION_PFX="$PWD/targets/union.pfx8.bin" \
+            UNION_TAP="$PWD/targets/union.tap.bin" OMP_NUM_THREADS=4 \
             timeout 20400 ./mtbip "$MODE" "$START" "$COUNT" "$EB" 2> >(tail -n 20 >&2) \
             | tee matches.txt
           rc=${PIPESTATUS[0]}

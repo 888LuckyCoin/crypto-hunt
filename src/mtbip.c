@@ -72,6 +72,9 @@ static void hmac512(const unsigned char *key, int klen, const unsigned char *d, 
 #define BLOOM_BITS (1u << 30)
 #define BLOOM_MASK (BLOOM_BITS - 1)
 static uint64_t *g_bloom;
+static uint64_t *g_bloom_tap;
+static const unsigned char *g_tap;   /* sorted 32-byte x-only output keys */
+static size_t g_ntap;
 static const unsigned char *g_pfx;   /* sorted 8-byte prefixes */
 static size_t g_npfx;
 static const unsigned char *g_full;  /* sorted 20-byte hash160s (legacy) */
@@ -128,6 +131,53 @@ static int set_has(const unsigned char *h) {
     return 0;
 }
 
+static void bloom_add_tap(const unsigned char *h) {
+    uint64_t i0, i1; bloom_idx(h, &i0, &i1);
+    for (int k = 0; k < 3; k++) {
+        uint64_t b = (i0 + (uint64_t)k * i1) & BLOOM_MASK;
+        g_bloom_tap[b >> 6] |= 1ULL << (b & 63);
+    }
+}
+static inline int bloom_tap_maybe(const unsigned char *h) {
+    uint64_t i0, i1; bloom_idx(h, &i0, &i1);
+    for (int k = 0; k < 3; k++) {
+        uint64_t b = (i0 + (uint64_t)k * i1) & BLOOM_MASK;
+        if (!(g_bloom_tap[b >> 6] & (1ULL << (b & 63)))) return 0;
+    }
+    return 1;
+}
+static int tap_has(const unsigned char *h) {
+    if (!g_tap) return 0;
+    if (!bloom_tap_maybe(h)) return 0;
+    size_t lo = 0, hi = g_ntap;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        int c = memcmp(h, g_tap + mid * 32, 32);
+        if (c == 0) return 1;
+        if (c < 0) hi = mid; else lo = mid + 1;
+    }
+    return 0;
+}
+static void tagged_hash(const char *tag, const unsigned char *msg, size_t n, unsigned char *out) {
+    unsigned char th[32]; SHA256((const unsigned char*)tag, strlen(tag), th);
+    SHA256_CTX c; SHA256_Init(&c);
+    SHA256_Update(&c, th, 32); SHA256_Update(&c, th, 32);
+    SHA256_Update(&c, msg, n); SHA256_Final(out, &c);
+}
+/* BIP341: Q = lift_x(P) + H_TapTweak(P)*G; also accept untweaked P. */
+static int check_taproot(secp256k1_context *ctx, const unsigned char *xonly) {
+    if (!g_tap) return 0;
+    if (tap_has(xonly)) return 1;
+    unsigned char t[32], ser[33], x33[33]; size_t pl = 33;
+    tagged_hash("TapTweak", xonly, 32, t);
+    x33[0] = 0x02; memcpy(x33 + 1, xonly, 32);
+    secp256k1_pubkey pub;
+    if (!secp256k1_ec_pubkey_parse(ctx, &pub, x33, 33)) return 0;
+    if (!secp256k1_ec_pubkey_tweak_add(ctx, &pub, t)) return 0;
+    if (!secp256k1_ec_pubkey_serialize(ctx, ser, &pl, &pub, SECP256K1_EC_COMPRESSED)) return 0;
+    return tap_has(ser + 1);
+}
+
 /* ---------- BIP32 ---------- */
 typedef struct { unsigned char k[32], c[32]; } node_t;
 static void bip32_master(const unsigned char *seed, int slen, node_t *o) {
@@ -171,6 +221,16 @@ static void check_priv(secp256k1_context *ctx, uint32_t seed, const char *tag, c
         secp256k1_ec_pubkey_serialize(ctx, ser, &pl, &pub, comp ? SECP256K1_EC_COMPRESSED : SECP256K1_EC_UNCOMPRESSED);
         hash160(ser, pl, h);
         if (set_has(h)) report(seed, tag, k, h);
+        if (comp) {
+            unsigned char rs[22], sh[20];
+            rs[0] = 0x00; rs[1] = 0x14; memcpy(rs + 2, h, 20);
+            hash160(rs, 22, sh);
+            if (set_has(sh)) report(seed, tag, k, sh);
+            if (check_taproot(ctx, ser + 1)) {
+                char kh[65], hh[65]; hex(k, 32, kh); hex(ser + 1, 32, hh);
+                printf("%u\t%s-taproot\t%s\t%s\n", seed, tag, kh, hh); fflush(stdout);
+            }
+        }
     }
 }
 
@@ -185,6 +245,10 @@ static void check_node(secp256k1_context *ctx, uint32_t seed, const char *path, 
     rs[0] = 0x00; rs[1] = 0x14; memcpy(rs + 2, h, 20);
     hash160(rs, 22, sh);
     if (set_has(sh)) report(seed, path, n->k, sh);
+    if (check_taproot(ctx, ser + 1)) {
+        char kh[65], hh[65]; hex(n->k, 32, kh); hex(ser + 1, 32, hh);
+        printf("%u\t%s-taproot\t%s\t%s\n", seed, path, kh, hh); fflush(stdout);
+    }
 }
 
 static const uint32_t PATHS[3][5] = {
@@ -252,6 +316,21 @@ int main(int argc, char **argv) {
         if (g_full == MAP_FAILED) { perror("mmap"); return 1; }
         for (size_t i = 0; i < g_nfull; i++) bloom_add(g_full + i * 20);
         close(fd);
+    }
+
+    const char *tappath = getenv("UNION_TAP");
+    if (tappath && *tappath) {
+        int tfd = open(tappath, O_RDONLY);
+        if (tfd >= 0) {
+            struct stat tst; fstat(tfd, &tst);
+            g_ntap = tst.st_size / 32;
+            g_tap = mmap(NULL, tst.st_size, PROT_READ, MAP_PRIVATE, tfd, 0);
+            if (g_tap != MAP_FAILED) {
+                g_bloom_tap = calloc(BLOOM_BITS / 8, 1);
+                for (size_t i = 0; i < g_ntap; i++) bloom_add_tap(g_tap + i * 32);
+            }
+            close(tfd);
+        }
     }
 
     uint64_t done = 0;
