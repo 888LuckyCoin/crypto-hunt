@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-09T20:53:05Z
+Updated: 2026-12-09T20:55:10Z
 
 ## Matches
 ```
@@ -9,7 +9,7 @@ Updated: 2026-12-09T20:53:05Z
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-09T20:53:03Z
+updated: 2026-12-09T20:55:09Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -22,7 +22,6 @@ tmux sessions:
   buildrest: 1 windows (created Wed Dec  9 21:50:38 2026)
   finalize: 1 windows (created Wed Dec  9 21:20:01 2026)
   ghwatch: 1 windows (created Wed Dec  9 21:47:03 2026)
-  leaklocal: 1 windows (created Wed Dec  9 21:35:10 2026)
   mtd: 1 windows (created Wed Dec  9 17:23:38 2026)
   mtm: 1 windows (created Wed Dec  9 17:23:38 2026)
   publish: 1 windows (created Wed Dec  9 19:16:36 2026)
