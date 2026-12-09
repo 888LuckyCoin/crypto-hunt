@@ -93,7 +93,7 @@ def load_prefixes(path):
 
 def h160_in_target(h, pfx):
     import numpy as np
-    v = int.from_bytes(h, "big")
+    v = int.from_bytes(h[:8], "big")
     i = np.searchsorted(pfx, np.uint64(v))
     return i < len(pfx) and int(pfx[i]) == v
 
