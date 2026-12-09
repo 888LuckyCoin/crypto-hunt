@@ -25,11 +25,14 @@ jobs:
 
       - name: deps
         run: |
-          python3 -m pip install --quiet numpy bip_utils
+          python3 -m pip install --quiet numpy bip_utils coincurve
           if [ ! -f targets/union.pfx8.bin ]; then
             gunzip -c targets/union.pfx8.bin.gz > targets/union.pfx8.bin
           fi
-          ls -l targets/union.pfx8.bin
+          if [ ! -f targets/union.tap.bin ] && [ -f targets/union.tap.bin.gz ]; then
+            gunzip -c targets/union.tap.bin.gz > targets/union.tap.bin
+          fi
+          ls -l targets/union.pfx8.bin targets/union.tap.bin 2>/dev/null
 
       - name: scan
         env:
@@ -37,6 +40,8 @@ jobs:
           SHARDS: ${{ inputs.shards }}
           QUERY: ${{ inputs.query }}
           GH_TOKEN: ${{ github.token }}
+          UNION_PFX: targets/union.pfx8.bin
+          UNION_TAP: targets/union.tap.bin
         run: |
           set -o pipefail
           echo "shard=$SHARD/$SHARDS query=$QUERY"

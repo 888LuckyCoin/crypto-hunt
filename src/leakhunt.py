@@ -14,6 +14,8 @@ from __future__ import annotations
 import argparse, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
 
 PFX = os.environ.get("UNION_PFX", "targets/union.pfx8.bin")
+TAP = os.environ.get("UNION_TAP", "targets/union.tap.bin")
+TAPSET = set()
 
 WIF_RE = re.compile(r"(?<![1-9A-HJ-NP-Za-km-z])[5KL][1-9A-HJ-NP-Za-km-z]{50,51}(?![1-9A-HJ-NP-Za-km-z])")
 HEX_RE = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")
@@ -91,6 +93,20 @@ def load_prefixes(path):
     return np.memmap(path, dtype=">u8", mode="r")
 
 
+def load_tapset(path):
+    if not os.path.exists(path):
+        return set()
+    if os.path.getsize(path) % 32 == 0 and not path.endswith(".txt"):
+        data = open(path, "rb").read()
+        return {data[i:i+32] for i in range(0, len(data), 32)}
+    out = set()
+    for line in open(path):
+        line = line.strip()
+        if len(line) == 64:
+            out.add(bytes.fromhex(line))
+    return out
+
+
 def h160_in_target(h, pfx):
     import numpy as np
     v = int.from_bytes(h[:8], "big")
@@ -98,8 +114,12 @@ def h160_in_target(h, pfx):
     return i < len(pfx) and int(pfx[i]) == v
 
 
+def _record(priv, h, hits, src, tag):
+    hits.append((src, priv.hex(), h.hex(), tag))
+    print("HIT", tag, src, priv.hex(), h.hex(), flush=True)
+
+
 def check_priv(priv, pfx, hits, src):
-    import numpy as np
     from bip_utils import Secp256k1PrivateKey
     try:
         if len(priv) != 32 or not any(priv):
@@ -108,8 +128,25 @@ def check_priv(priv, pfx, hits, src):
         pub = k.PublicKey().RawCompressed().ToBytes()
         h = hashlib.new("ripemd160", hashlib.sha256(pub).digest()).digest()
         if h160_in_target(h, pfx):
-            hits.append((src, priv.hex(), h.hex()))
-            print("HIT", src, priv.hex(), h.hex(), flush=True)
+            _record(priv, h, hits, src, "p2pkh/p2wpkh")
+        # P2SH-P2WPKH nested: hash160(0x0014 || keyhash)
+        nested = hashlib.new("ripemd160", hashlib.sha256(b"\x00\x14" + h).digest()).digest()
+        if h160_in_target(nested, pfx):
+            _record(priv, nested, hits, src, "p2sh-p2wpkh")
+        # taproot: BIP341 output key
+        if TAPSET:
+            try:
+                import coincurve
+                if pub[0] == 3:
+                    pub = bytes([2]) + pub[1:]
+                xonly = pub[1:]
+                tagh = hashlib.sha256(b"TapTweak").digest()
+                t = hashlib.sha256(tagh + tagh + xonly).digest()
+                q = coincurve.PublicKey(pub).add(t).format(compressed=True)[1:]
+                if q in TAPSET:
+                    _record(priv, q, hits, src, "taproot")
+            except Exception:
+                pass
     except Exception:
         pass
 
@@ -160,8 +197,10 @@ def main():
     mine = [q for i, q in enumerate(queries) if i % args.shards == args.shard]
     print(f"# shard {args.shard}/{args.shards}: {len(mine)} queries", flush=True)
 
+    global TAPSET
     pfx = load_prefixes(PFX)
-    print(f"# prefixes {len(pfx)}", flush=True)
+    TAPSET = load_tapset(TAP)
+    print(f"# prefixes {len(pfx)} taproot {len(TAPSET)}", flush=True)
     hits = []
     seen = set()
     for q in mine:
