@@ -1,0 +1,71 @@
+name: scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "direct | masterkey | bip32 | bip39"
+        required: true
+        default: "bip32"
+      start:
+        description: "first seed"
+        required: true
+        default: "0"
+      count:
+        description: "number of seeds"
+        required: true
+        default: "1000000"
+      eb:
+        description: "entropy bytes for bip39 (16/24/32)"
+        required: false
+        default: "32"
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libssl-dev libsecp256k1-dev zlib1g-dev
+
+      - name: target set
+        run: |
+          if [ ! -f targets/union.pfx8.bin ]; then
+            gunzip -c targets/union.pfx8.bin.gz > targets/union.pfx8.bin
+          fi
+          ls -l targets/union.pfx8.bin
+          python3 -c "import os;print('prefixes', os.path.getsize('targets/union.pfx8.bin')//8)"
+
+      - name: build
+        run: |
+          make
+          ./mtbip 2>&1 | head -1 || true
+
+      - name: scan
+        env:
+          MODE: ${{ inputs.mode }}
+          START: ${{ inputs.start }}
+          COUNT: ${{ inputs.count }}
+          EB: ${{ inputs.eb }}
+        run: |
+          set -o pipefail
+          echo "mode=$MODE start=$START count=$COUNT eb=$EB"
+          date -u +"start %F %T UTC"
+          UNION_PFX="$PWD/targets/union.pfx8.bin" OMP_NUM_THREADS=4 \
+            timeout 20400 ./mtbip "$MODE" "$START" "$COUNT" "$EB" 2> >(tail -n 20 >&2) \
+            | tee matches.txt
+          rc=${PIPESTATUS[0]}
+          date -u +"end %F %T UTC"
+          echo "rc=$rc"
+          echo "matches: $(wc -l < matches.txt)"
+          if [ -s matches.txt ]; then
+            echo "=== FOUND ==="
+            cat matches.txt
+          fi
+          exit 0
