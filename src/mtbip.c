@@ -93,6 +93,49 @@ static void lcg_bytes(uint32_t seed, int mult, int variantA, unsigned char *out,
     }
 }
 
+/* ---------- glibc / bionic random() TYPE_3 (additive feedback) ----------
+ * The same trezor-crypto random32()/random_buffer() code on Android/Linux
+ * would draw from rand() implemented over this generator. */
+static void glibc_bytes(uint32_t seed, int variantA, unsigned char *out, int n) {
+    uint32_t r[31]; int f = 3, rr = 0;
+    r[0] = seed;
+    for (int i = 1; i < 31; i++) {
+        uint32_t x = r[i - 1];
+        int64_t hi = (int64_t)x / 127773, lo = (int64_t)x % 127773;
+        int64_t w = 16807 * lo - 2836 * hi;
+        if (w < 0) w += 2147483647;
+        r[i] = (uint32_t)w;
+    }
+    for (int k = 0; k < 310; k++) {
+        uint32_t v = r[f] + r[rr]; r[f] = v; f = (f + 1) % 31; rr = (rr + 1) % 31;
+    }
+    uint32_t val = 0;
+    for (int i = 0; i < n; i++) {
+        if (i % 4 == 0) {
+            uint32_t b[4];
+            for (int k = 0; k < 4; k++) {
+                uint32_t v = r[f] + r[rr]; r[f] = v; f = (f + 1) % 31; rr = (rr + 1) % 31;
+                uint32_t res = v >> 1;
+                b[k] = variantA ? (res % 0xFF) : (res & 0xFF);
+            }
+            val = b[0] | (b[1] << 8) | (b[2] << 16) | ((uint32_t)b[3] << 24);
+        }
+        out[i] = (unsigned char)((val >> ((i % 4) * 8)) & 0xFF);
+    }
+}
+
+/* ---------- java.util.Random (48-bit LCG) seeded with a 32-bit time value.
+ * nextBytes() consumes one next(32) per four output bytes, little-endian. */
+static void java_bytes(uint32_t seed, unsigned char *out, int n) {
+    uint64_t st = ((uint64_t)seed ^ 0x5DEECE66DULL) & ((1ULL << 48) - 1);
+    int i = 0;
+    while (i < n) {
+        st = (st * 0x5DEECE66DULL + 0xBULL) & ((1ULL << 48) - 1);
+        uint32_t rnd = (uint32_t)(st >> 16);
+        for (int k = 0; k < 4 && i < n; k++) out[i++] = (unsigned char)((rnd >> (8 * k)) & 0xFF);
+    }
+}
+
 /* ---------- hash helpers ---------- */
 static void hash160(const unsigned char *d, size_t n, unsigned char *out) {
     unsigned char h[32]; SHA256(d, n, h); RIPEMD160(h, 32, out);
@@ -332,8 +375,14 @@ int main(int argc, char **argv) {
     int lcg_mult = strstr(argv[1], "48271") ? 48271 : 16807;
     int lcg_vA = (is_lcg && argv[1][8] != 'B');
     int lcg_direct = is_lcg && strstr(argv[1], "direct") != NULL;
-    int is39 = strcmp(argv[1], "bip39") == 0 || (is_lcg && !lcg_direct);
-    int is_simple = is_direct || is_mk || lcg_direct;
+    int is_glibc = strncmp(argv[1], "glibc", 5) == 0;
+    int glibc_vA = is_glibc && argv[1][5] != 'B';
+    int glibc_direct = is_glibc && strstr(argv[1], "direct") != NULL;
+    int is_java = strncmp(argv[1], "java", 4) == 0;
+    int java_direct = is_java && strstr(argv[1], "direct") != NULL;
+    int is39 = strcmp(argv[1], "bip39") == 0 ||
+               ((is_lcg || is_glibc || is_java) && !(lcg_direct || glibc_direct || java_direct));
+    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct;
     uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
     uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
     int eb = (argc > 4) ? atoi(argv[4]) : 32;
@@ -416,18 +465,23 @@ int main(int argc, char **argv) {
                 continue;
             }
             if (is_simple) {
-                if (lcg_direct) lcg_bytes(s, lcg_mult, lcg_vA, ent, 32);
+                const char *tag = "direct";
+                if (lcg_direct) { lcg_bytes(s, lcg_mult, lcg_vA, ent, 32); tag = lcg_vA ? "lcgA_direct" : "lcgB_direct"; }
+                else if (glibc_direct) { glibc_bytes(s, glibc_vA, ent, 32); tag = glibc_vA ? "glibcA_direct" : "glibcB_direct"; }
+                else if (java_direct) { java_bytes(s, ent, 32); tag = "java_direct"; }
                 else mt_bytes(s, ent, 32);
                 if (is_direct) {
                     check_priv(ctx, s, "direct", ent);
-                } else if (lcg_direct) {
-                    check_priv(ctx, s, lcg_vA ? "lcgA_direct" : "lcgB_direct", ent);
+                } else if (lcg_direct || glibc_direct || java_direct) {
+                    check_priv(ctx, s, tag, ent);
                 } else {
                     unsigned char I[64]; hmac512((const unsigned char*)"Bitcoin seed", 12, ent, 32, I);
                     check_priv(ctx, s, "masterkey", I);
                 }
             } else {
                 if (is_lcg) lcg_bytes(s, lcg_mult, lcg_vA, ent, eb);
+                else if (is_glibc) glibc_bytes(s, glibc_vA, ent, eb);
+                else if (is_java) java_bytes(s, ent, eb);
                 else mt_bytes(s, ent, eb);
                 if (is39) {
                     char mnem[512];
