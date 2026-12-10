@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-10T18:05:53Z
+Updated: 2026-12-10T18:16:41Z
 
 ## Matches
 ```
@@ -17,7 +17,7 @@ bcfeb728b584253d5f3f70bcb780e9ef218a68f4:n:(hex)priv:000000000000000000000000000
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-10T18:05:46Z
+updated: 2026-12-10T18:16:34Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -31,9 +31,9 @@ tmux sessions:
 
 last queue lines:
   # 0 / 2000000
-  # 0 / 2000000
-  # 0 / 2000000
-  # 0 / 2000000
-  # 0 / 2000000
-  # 0 / 2000000
+  === mt mtv_pydirect_s1 DONE matches=0 2026-12-10T18:14:00Z ===
+  # 0 / 1000000
+  # 0 / 1000000
+  # 0 / 1000000
+  === mt mtv_pydirect_s0 DONE matches=0 2026-12-10T18:16:28Z ===
 ```
