@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-10T06:48:47Z
+Updated: 2026-12-10T06:59:57Z
 
 ## Matches
 ```
@@ -9,7 +9,7 @@ Updated: 2026-12-10T06:48:47Z
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-10T06:48:44Z
+updated: 2026-12-10T06:59:54Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -21,10 +21,10 @@ leak matches            : 0
 tmux sessions:
 
 last queue lines:
-  Unknown input type 'sha256d'.
-  /opt/crypto/tools/hunt_queue8.sh: line 24: /opt/crypto/hunt/bw_cs_sha256d.txt: No such file or directory
-  === cs_sha256d done matches=0 Thu Dec 10 07:42:16 CET 2026 ===
-  === stream names_fl_sha256 (sha256) Thu Dec 10 07:42:16 CET 2026 ===
   === queue8 start Thu Dec 10 07:47:40 CET 2026 ===
   === skip cs_sha256 (done) ===
+  === file cs_sha256d sha256d (63941069 lines) Thu Dec 10 07:49:02 CET 2026 ===
+  === queue7 waiting for queue6 Thu Dec 10 07:50:53 CET 2026 ===
+  === queue6 waiting for queue5 Thu Dec 10 07:50:53 CET 2026 ===
+  === queue5 start Thu Dec 10 07:50:53 CET 2026 ===
 ```
