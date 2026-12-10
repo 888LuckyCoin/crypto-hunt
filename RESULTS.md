@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-10T05:25:20Z
+Updated: 2026-12-10T05:35:50Z
 
 ## Matches
 ```
@@ -9,7 +9,7 @@ Updated: 2026-12-10T05:25:20Z
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-10T05:25:14Z
+updated: 2026-12-10T05:35:44Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -21,10 +21,10 @@ leak matches            : 0
 tmux sessions:
 
 last queue lines:
-  === queue2 start Wed Dec  9 18:36:01 CET 2026 ===
-  === queue3 start Wed Dec  9 21:39:52 CET 2026 ===
   === queue4 start Wed Dec  9 21:59:59 CET 2026 ===
   === queue4 start Wed Dec  9 22:13:35 CET 2026 ===
   === queue4 start Thu Dec 10 06:18:35 CET 2026 ===
   === queue6 waiting for queue5 Thu Dec 10 06:25:14 CET 2026 ===
+  === queue7 waiting for queue6 Thu Dec 10 06:26:08 CET 2026 ===
+  === queue7 waiting for queue6 Thu Dec 10 06:26:20 CET 2026 ===
 ```
