@@ -56,6 +56,43 @@ static void mt_bytes(uint32_t seed, unsigned char *out, int n) {
     for (int i = 0; i < n; i++) out[i] = (unsigned char)(mt_next(mt, &mti) >> 24);
 }
 
+/* ---------- Apple/BSD MINSTD rand() used by trezor-crypto random32() on iOS
+ * (CVE-2024-23660, Trust Wallet).  rand() is Park-Miller MINSTD:
+ *   x = mult*x mod (2^31-1)  via Schrage reduction; output = x.
+ * random32() consumes four rand() calls; random_buffer() packs them
+ * little-endian.  Variant A (trezor commit 2e528be) uses rand() % 0xFF;
+ * variant B (commit 009850) uses rand() & 0xFF. */
+static inline uint32_t lcg16807_next(uint32_t *st) {
+    uint32_t x = *st ? *st : 123459876u;
+    int64_t hi = (int64_t)x / 127773, lo = (int64_t)x % 127773;
+    int64_t v = 16807 * lo - 2836 * hi;
+    if (v < 0) v += 0x7fffffff;
+    *st = (uint32_t)v;
+    return (uint32_t)v;
+}
+static inline uint32_t lcg48271_next(uint32_t *st) {
+    uint32_t x = *st ? *st : 123459876u;
+    int64_t hi = (int64_t)x / 44488, lo = (int64_t)x % 44488;
+    int64_t v = 48271 * lo - 3399 * hi;
+    if (v < 0) v += 0x7fffffff;
+    *st = (uint32_t)v;
+    return (uint32_t)v;
+}
+static void lcg_bytes(uint32_t seed, int mult, int variantA, unsigned char *out, int n) {
+    uint32_t st = seed ? seed : 123459876u, r = 0;
+    for (int i = 0; i < n; i++) {
+        if (i % 4 == 0) {
+            uint32_t b[4];
+            for (int k = 0; k < 4; k++) {
+                uint32_t x = (mult == 48271) ? lcg48271_next(&st) : lcg16807_next(&st);
+                b[k] = variantA ? (x % 0xFF) : (x & 0xFF);
+            }
+            r = b[0] | (b[1] << 8) | (b[2] << 16) | ((uint32_t)b[3] << 24);
+        }
+        out[i] = (unsigned char)((r >> ((i % 4) * 8)) & 0xFF);
+    }
+}
+
 /* ---------- hash helpers ---------- */
 static void hash160(const unsigned char *d, size_t n, unsigned char *out) {
     unsigned char h[32]; SHA256(d, n, h); RIPEMD160(h, 32, out);
@@ -284,12 +321,21 @@ static int entropy_to_mnemonic(const unsigned char *ent, int eb, char *out, size
 }
 
 int main(int argc, char **argv) {
-    if (argc < 4) { fprintf(stderr, "usage: %s direct|masterkey|bip32|bip39 start count [entropy_bytes]\n", argv[0]); return 1; }
-    int is39 = strcmp(argv[1], "bip39") == 0;
+    if (argc < 2) { fprintf(stderr, "usage: %s direct|masterkey|bip32|bip39|words|wordsd [start count] [entropy_bytes]\n", argv[0]); return 1; }
+    if (argc < 4 && strcmp(argv[1], "words") != 0 && strcmp(argv[1], "wordsd") != 0) { fprintf(stderr, "usage: %s direct|masterkey|bip32|bip39|words|wordsd [start count] [entropy_bytes]\n", argv[0]); return 1; }
     int is_direct = strcmp(argv[1], "direct") == 0;
     int is_mk = strcmp(argv[1], "masterkey") == 0;
-    int is_simple = is_direct || is_mk;
-    uint64_t start = strtoull(argv[2], 0, 0), count = strtoull(argv[3], 0, 0);
+    int is_words = strcmp(argv[1], "words") == 0 || strcmp(argv[1], "wordsd") == 0;
+    int is_wordsd = strcmp(argv[1], "wordsd") == 0;
+    /* lcg modes: lcg16807A_bip39 / lcg16807B_bip39 / lcg16807A_direct ... */
+    int is_lcg = strncmp(argv[1], "lcg", 3) == 0;
+    int lcg_mult = strstr(argv[1], "48271") ? 48271 : 16807;
+    int lcg_vA = (is_lcg && argv[1][8] != 'B');
+    int lcg_direct = is_lcg && strstr(argv[1], "direct") != NULL;
+    int is39 = strcmp(argv[1], "bip39") == 0 || (is_lcg && !lcg_direct);
+    int is_simple = is_direct || is_mk || lcg_direct;
+    uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
+    uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
     int eb = (argc > 4) ? atoi(argv[4]) : 32;
 
     g_bloom = calloc(BLOOM_BITS / 8, 1);
@@ -333,6 +379,19 @@ int main(int argc, char **argv) {
         }
     }
 
+    char **words = NULL;
+    if (is_words) {
+        char *line = NULL; size_t lc = 0; ssize_t r; size_t cap = 0;
+        while ((r = getline(&line, &lc, stdin)) >= 0) {
+            while (r > 0 && (line[r-1] == '\n' || line[r-1] == '\r')) line[--r] = 0;
+            if (r == 0) continue;
+            if (count == cap) { cap = cap ? cap * 2 : 1024; words = realloc(words, cap * sizeof(char*)); }
+            words[count++] = strdup(line);
+        }
+        free(line);
+        if (getenv("WORDS_VERBOSE")) fprintf(stderr, "# loaded %llu words\n", (unsigned long long)count);
+    }
+
     uint64_t done = 0;
 #ifdef _OPENMP
     #pragma omp parallel
@@ -345,16 +404,31 @@ int main(int argc, char **argv) {
 #endif
         for (uint64_t j = 0; j < count; j++) {
             uint32_t s = (uint32_t)(start + j);
+            if (is_words) {
+                unsigned char h[32];
+                SHA256((const unsigned char*)words[j], strlen(words[j]), h);
+                if (is_wordsd) { unsigned char h2[32]; SHA256(h, 32, h2); memcpy(h, h2, 32); }
+                check_priv(ctx, s, is_wordsd ? "wordsd" : "words", h);
+#ifdef _OPENMP
+                #pragma omp atomic
+#endif
+                done++;
+                continue;
+            }
             if (is_simple) {
-                mt_bytes(s, ent, 32);
+                if (lcg_direct) lcg_bytes(s, lcg_mult, lcg_vA, ent, 32);
+                else mt_bytes(s, ent, 32);
                 if (is_direct) {
                     check_priv(ctx, s, "direct", ent);
+                } else if (lcg_direct) {
+                    check_priv(ctx, s, lcg_vA ? "lcgA_direct" : "lcgB_direct", ent);
                 } else {
                     unsigned char I[64]; hmac512((const unsigned char*)"Bitcoin seed", 12, ent, 32, I);
                     check_priv(ctx, s, "masterkey", I);
                 }
             } else {
-                mt_bytes(s, ent, eb);
+                if (is_lcg) lcg_bytes(s, lcg_mult, lcg_vA, ent, eb);
+                else mt_bytes(s, ent, eb);
                 if (is39) {
                     char mnem[512];
                     if (!entropy_to_mnemonic(ent, eb, mnem, sizeof(mnem))) continue;

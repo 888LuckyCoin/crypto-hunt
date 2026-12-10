@@ -19,6 +19,10 @@ on:
         description: "entropy bytes for bip39 (16/24/32)"
         required: false
         default: "32"
+      pfx:
+        description: "optional targets/<file> pfx8 to use instead of union_full"
+        required: false
+        default: ""
 
 jobs:
   scan:
@@ -35,7 +39,13 @@ jobs:
           sudo apt-get install -y -qq build-essential libssl-dev libsecp256k1-dev zlib1g-dev
 
       - name: target set
+        env:
+          PFX: ${{ inputs.pfx }}
         run: |
+          if [ -n "$PFX" ]; then
+            ls -l "targets/$PFX"
+            exit 0
+          fi
           base=https://github.com/888LuckyCoin/crypto-hunt/releases/download/targets-2026-12-10
           if [ ! -f targets/union_full.pfx8.bin ]; then
             curl -fL --retry 3 --retry-delay 2 -o /tmp/uf.gz "$base/union_full.pfx8.bin.gz"
@@ -61,12 +71,18 @@ jobs:
           START: ${{ inputs.start }}
           COUNT: ${{ inputs.count }}
           EB: ${{ inputs.eb }}
+          PFX: ${{ inputs.pfx }}
         run: |
           set -o pipefail
-          echo "mode=$MODE start=$START count=$COUNT eb=$EB"
+          echo "mode=$MODE start=$START count=$COUNT eb=$EB pfx=$PFX"
           date -u +"start %F %T UTC"
-          UNION_PFX="$PWD/targets/union_full.pfx8.bin" \
-            UNION_TAP="$PWD/targets/union_full.tap.bin" OMP_NUM_THREADS=4 \
+          if [ -n "$PFX" ]; then
+            TPFX="$PWD/targets/$PFX"; TTAP=""
+          else
+            TPFX="$PWD/targets/union_full.pfx8.bin"; TTAP="$PWD/targets/union_full.tap.bin"
+          fi
+          UNION_PFX="$TPFX" \
+            UNION_TAP="$TTAP" OMP_NUM_THREADS=4 \
             timeout 20400 ./mtbip "$MODE" "$START" "$COUNT" "$EB" 2> >(tail -n 20 >&2) \
             | tee matches.txt
           rc=${PIPESTATUS[0]}
