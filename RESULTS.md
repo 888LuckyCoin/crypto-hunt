@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-10T11:00:02Z
+Updated: 2026-12-10T11:10:30Z
 
 ## Matches
 ```
@@ -9,7 +9,7 @@ Updated: 2026-12-10T11:00:02Z
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-10T10:59:58Z
+updated: 2026-12-10T11:10:26Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -22,10 +22,10 @@ tmux sessions:
   opencode: 1 windows (created Thu Dec 10 08:50:13 2026)
 
 last queue lines:
-  === queue5 start Thu Dec 10 10:38:44 CET 2026 ===
-  === queue6 waiting for queue5 Thu Dec 10 10:38:44 CET 2026 ===
   === queue7 waiting for queue6 Thu Dec 10 10:38:44 CET 2026 ===
   === queue8 start Thu Dec 10 10:38:45 CET 2026 ===
   === skip cs_sha256 (done) ===
   === file cs_sha256d sha256d (63941069 lines) Thu Dec 10 10:39:08 CET 2026 ===
+  === cs_sha256d done matches=0 Thu Dec 10 12:03:59 CET 2026 ===
+  === stream names_fl_sha256 (sha256) Thu Dec 10 12:04:00 CET 2026 ===
 ```
