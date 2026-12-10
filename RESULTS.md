@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-10T14:37:32Z
+Updated: 2026-12-10T14:47:53Z
 
 ## Matches
 ```
@@ -17,7 +17,7 @@ bcfeb728b584253d5f3f70bcb780e9ef218a68f4:n:(hex)priv:000000000000000000000000000
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-10T14:37:26Z
+updated: 2026-12-10T14:47:47Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -30,10 +30,10 @@ tmux sessions:
   opencode: 1 windows (created Thu Dec 10 13:57:54 2026)
 
 last queue lines:
-  === stream names_fl_sha256d (sha256d) Thu Dec 10 15:05:34 CET 2026 ===
-  Terminated
-  === queue5 start Thu Dec 10 15:25:18 CET 2026 ===
-  === MT scans finished Thu Dec 10 15:25:18 CET 2026 ===
-  === incr timestamp 0x495fab29..0x6b49d200 (1231006505..1800000000) Thu Dec 10 15:25:18 CET 2026 ===
   === incr timestamp resume pos=1693006505 end=1800000000 stride=1 2026-12-10T14:25:18Z ===
+  === incr timestamp DONE end=1800000000 matches=0 2026-12-10T14:42:07Z ===
+  === incr timestamp done Thu Dec 10 15:42:07 CET 2026 ===
+  === MT variant pydirect Thu Dec 10 15:42:08 CET 2026 ===
+  === mt mtv_pydirect pydirect resume pos=1200000000 end=1780000000 2026-12-10T14:42:08Z ===
+  # 0 / 5000000
 ```
