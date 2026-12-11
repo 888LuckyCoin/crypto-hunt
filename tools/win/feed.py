@@ -335,11 +335,16 @@ def fetch_logs_once():
         mm = re.search(r"mode=\S+ start=\d+ count=\d+(?: eb=\d+)?(?: pfx=(\S*))?", txt)
         if mm and mm.group(1):
             mpfx = mm.group(1)
+        # Every match is a recovered private key.  For victim_* targets a
+        # match means we reproduced a known weak wallet; for live-UTXO
+        # targets it is an immediate funded hit.  Keep them all and let the
+        # balance verifier decide.  Prefix with the pfx so the source set is
+        # recoverable from matches.txt.
         matchlines = []
-        if not mpfx.startswith("victim"):
-            matchlines = [re.sub(r"^\S+Z\s+", "", ln.strip())
-                          for ln in txt.splitlines()
-                          if "\t" in ln and re.search(r"\t[0-9a-fA-F]{64}\t", ln)]
+        for ln in txt.splitlines():
+            s = re.sub(r"^\S+Z\s+", "", ln.strip())
+            if "\t" in s and re.search(r"\t[0-9a-fA-F]{64}\t", s):
+                matchlines.append(("pfx=%s\t" % mpfx if mpfx else "") + s)
         return rid, block, matchlines
 
     if todo:
