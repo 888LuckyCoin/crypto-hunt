@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Sweep every funded key discovered by bigcrack.py (and bw_crack.py).
+"""Sweep funded keys discovered by bigcrack.py (and optionally bw_crack.py).
 
-Reads hunt/win/bigcrack_hits.tsv + bw_matches.tsv, takes the unique private
-keys, and for each coin runs sweep.py --broadcast.  Any UTXO above the
-per-coin dust threshold is swept to that coin's destination wallet
-(hunt/win/wallets.json).
+Reads hunt/win/bigcrack_hits.tsv (and bw_matches.tsv with --with-bw), takes
+unique private keys not yet processed, and for each coin runs
+sweep.py --broadcast.  Any UTXO above the per-coin dust threshold is swept
+to that coin's destination wallet (hunt/win/wallets.json).
 
-Usage: sweep_hits.py [--dry] [--coins btc,bch,bsv,btg,doge]
+Idempotent: processed keys are recorded in hunt/win/swept_keys.txt so the
+watchdog can call this every few minutes cheaply.
+
+Usage: sweep_hits.py [--dry] [--coins btc,bch,bsv,btg,doge] [--with-bw]
 """
 import os, subprocess, sys
 
@@ -14,6 +17,7 @@ ROOT = r"C:\opt\crypto"
 WIN = os.path.join(ROOT, "hunt", "win")
 TOOLS = os.path.join(ROOT, "tools", "win")
 PY = sys.executable
+DONE = os.path.join(WIN, "swept_keys.txt")
 
 
 def keys_from(files):
@@ -29,7 +33,7 @@ def keys_from(files):
                     except ValueError:
                         continue
                     ks.add(tok.lower())
-    return sorted(ks)
+    return ks
 
 
 def main():
@@ -37,13 +41,19 @@ def main():
     coins = "btc,bch,bsv,btg,doge"
     if "--coins" in sys.argv:
         coins = sys.argv[sys.argv.index("--coins") + 1]
-    ks = keys_from([os.path.join(WIN, "bigcrack_hits.tsv"),
-                    os.path.join(WIN, "bw_matches.tsv")])
-    print("unique keys", len(ks), flush=True)
-    if not ks:
+    files = [os.path.join(WIN, "bigcrack_hits.tsv")]
+    if "--with-bw" in sys.argv:
+        files.append(os.path.join(WIN, "bw_matches.tsv"))
+    ks = keys_from(files)
+    done = set()
+    if os.path.exists(DONE):
+        done = {l.strip().lower() for l in open(DONE) if len(l.strip()) == 64}
+    todo = sorted(ks - done)
+    print("crack keys", len(ks), "already swept", len(done), "todo", len(todo), flush=True)
+    if not todo:
         return
     kf = os.path.join(WIN, "sweep_keys.txt")
-    open(kf, "w").write("\n".join(ks) + "\n")
+    open(kf, "w").write("\n".join(todo) + "\n")
     for coin in coins.split(","):
         cmd = [PY, os.path.join(TOOLS, "sweep.py"), "--coin", coin, "--keys", kf]
         cmd += ["--dry"] if dry else ["--broadcast"]
@@ -55,6 +65,10 @@ def main():
                 print("ERR", p.stderr.strip()[-500:])
         except Exception as e:
             print("sweep err", coin, e)
+    if not dry:
+        with open(DONE, "a", encoding="utf-8") as f:
+            for k in todo:
+                f.write(k + "\n")
 
 
 if __name__ == "__main__":

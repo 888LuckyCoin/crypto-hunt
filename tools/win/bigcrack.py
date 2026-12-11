@@ -40,12 +40,23 @@ def h160(pub):
 
 def main():
     iters = [1]
+    shard, nshard = 0, 1
+    outp = OUT
     args = sys.argv[1:]
-    if args and args[0] == "--iters":
-        iters = [int(x) for x in args[1].split(",")]
-        args = args[2:]
+    while args and args[0].startswith("--"):
+        if args[0] == "--iters":
+            iters = [int(x) for x in args[1].split(",")]
+            args = args[2:]
+        elif args[0] == "--shard":
+            shard, nshard = (int(x) for x in args[1].split("/"))
+            args = args[2:]
+        elif args[0] == "--out":
+            outp = args[1]
+            args = args[2:]
+        else:
+            break
     pfx = load_pfx()
-    out = open(OUT, "a", encoding="utf-8")
+    out = open(outp, "a", encoding="utf-8")
     seen = 0
     hits = 0
     t0 = time.time()
@@ -73,7 +84,9 @@ def main():
             print("missing", wl, file=sys.stderr)
             continue
         print("scan", wl, file=sys.stderr, flush=True)
-        for line in open(wl, errors="replace"):
+        for li, line in enumerate(open(wl, errors="replace")):
+            if li % nshard != shard:
+                continue
             w = line.rstrip("\n").rstrip("\r")
             if not w:
                 continue

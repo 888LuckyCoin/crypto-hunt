@@ -18,6 +18,7 @@ STATUS = os.path.join(ROOT, "tools", "win", "status.py")
 PUBLISH = os.path.join(ROOT, "tools", "win", "publish.py")
 AGGREGATE = os.path.join(ROOT, "tools", "win", "aggregate.py")
 SWEEPALL = os.path.join(ROOT, "tools", "win", "sweep_all.py")
+SWEEPHITS = os.path.join(ROOT, "tools", "win", "sweep_hits.py")
 LOG = os.path.join(WIN, "supervisor.log")
 
 CREATE_NO_WINDOW = 0x08000000
@@ -55,6 +56,7 @@ def main():
             if tick % 10 == 0:
                 for script, name in ((AGGREGATE, "aggregate.log"),
                                      (SWEEPALL, "sweep_all.log"),
+                                     (SWEEPHITS, "sweep_hits.log"),
                                      (STATUS, "status.log"), (PUBLISH, "publish.log")):
                     subprocess.run([PY, script], cwd=ROOT, timeout=900,
                                    stdout=open(os.path.join(WIN, name), "ab"),
