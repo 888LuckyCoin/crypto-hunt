@@ -62,8 +62,12 @@ def build(name):
     root = os.path.join(SRC, PATTERNS[name])
     hs = set()
     n = 0
-    for p in glob.glob(os.path.join(root, "**", "*.txt"), recursive=True):
+    # Some Milk Sad collections are stored without a .txt suffix (e.g. the
+    # trust_wallet BIP32 master_key files); include every non-doc file.
+    for p in glob.glob(os.path.join(root, "**", "*"), recursive=True):
         if not os.path.isfile(p) or os.path.getsize(p) > 60_000_000:
+            continue
+        if p.lower().endswith((".md", ".json", ".csv", ".tsv")):
             continue
         try:
             for line in open(p, errors="replace"):

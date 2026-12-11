@@ -37,6 +37,10 @@ TASKS = [
     # Fast pass: the first generated key (offset 0) is the funded one for
     # ~all seeds (the 1.67 addresses/seed ratio is compressed+uncompressed
     # of a single key), so a 1-key pass is 4x cheaper than phpco4.
+    # Highest value per unit of compute: the minstd/direct set is only a
+    # handful of hash160s but holds the two largest BTG balances (52.82M and
+    # 3.35M sat).  A full 2^32 sweep of the LCG48271-A stream is ~134 jobs.
+    ("lcg48271A_direct", "32", "victim_minstd.pfx8", 0, FULL, 32_000_000),
     ("phpco1", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
     ("phpcon1", "32", "victim_phpnew.pfx8", 0, FULL, 32_000_000),
     # Then cover offsets 1-3 in case some wallet used a later key.
@@ -62,7 +66,6 @@ TASKS = [
     # BCH/BSV/BTG/DOGE balances may still be unclaimed.
     ("twmk", "32", "victim_tw.pfx8", 0, FULL, 2_000_000),
     ("bip32", "32", "victim_bx.pfx8", 0, FULL, 2_000_000),
-    ("lcg48271A_direct", "32", "victim_minstd.pfx8", 0, FULL, 2_000_000),
     # Cheap unix-timestamp window: if the site called mt_srand(time())
     # explicitly the seed equals the timestamp and this finds it in ~9% of
     # the space.  If the library auto-seeded, only the full sweep works.
