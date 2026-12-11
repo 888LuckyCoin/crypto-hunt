@@ -188,11 +188,15 @@ def save_state(s):
 
 
 def outstanding():
+    # Match by workflow path, not run name: custom run-name values (e.g.
+    # "phpco1 512000000 ...") are no longer "scan".
     n = 0
     for p in (1, 2, 3):
         d = api("/actions/runs?per_page=100&page=%d" % p)
         for r in d.get("workflow_runs", []):
-            if r.get("name") == "scan" and r.get("status") in ("queued", "in_progress"):
+            path = r.get("path") or ""
+            if (path.endswith("/scan.yml") or r.get("name") == "scan") \
+                    and r.get("status") in ("queued", "in_progress"):
                 n += 1
     return n
 
