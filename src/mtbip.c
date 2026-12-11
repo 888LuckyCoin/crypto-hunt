@@ -273,6 +273,52 @@ static void java_bytes(uint32_t seed, unsigned char *out, int n) {
     }
 }
 
+/* ---------- Microsoft C runtime rand() (msvcrt/ucrt): srand(seed);
+ * state = state*214013 + 2531011; rand() = (state>>16) & 0x7fff.
+ * A key byte written as rand()&0xFF (== rand()%256) is (state>>16)&0xFF. */
+static void msvc_bytes(uint32_t seed, unsigned char *out, int n) {
+    uint32_t st = seed;
+    for (int i = 0; i < n; i++) {
+        st = st * 214013u + 2531011u;
+        out[i] = (unsigned char)((st >> 16) & 0xFF);
+    }
+}
+
+/* ---------- .NET System.Random (Knuth subtractive, .NET Framework / Core<6):
+ * new Random(seed); NextBytes(b) fills b[i] = InternalSample() % 256. */
+static void net_bytes(uint32_t seed, unsigned char *out, int n) {
+    int32_t r[56];
+    int32_t mj, mk;
+    int32_t s = (int32_t)seed;
+    int32_t sub = (s == (int32_t)0x80000000) ? 0x7fffffff : (s < 0 ? -s : s);
+    mj = 161803398 - sub;   /* MSEED - abs(seed); mixing below uses MBIG */
+    r[55] = mj;
+    mk = 1;
+    for (int i = 1; i < 55; i++) {
+        int ii = (21 * i) % 55;
+        r[ii] = mk;
+        mk = mj - mk;
+        if (mk < 0) mk += 0x7fffffff;
+        mj = r[ii];
+    }
+    for (int k = 1; k < 5; k++) {
+        for (int i = 1; i < 56; i++) {
+            r[i] -= r[1 + (i + 30) % 55];
+            if (r[i] < 0) r[i] += 0x7fffffff;
+        }
+    }
+    int inext = 0, inextp = 21;
+    for (int j = 0; j < n; j++) {
+        if (++inext >= 56) inext = 1;
+        if (++inextp >= 56) inextp = 1;
+        int32_t ret = r[inext] - r[inextp];
+        if (ret == 0x7fffffff) ret--;
+        if (ret < 0) ret += 0x7fffffff;
+        r[inext] = ret;
+        out[j] = (unsigned char)((uint32_t)ret % 256u);
+    }
+}
+
 /* ---------- hash helpers ---------- */
 static void hash160(const unsigned char *d, size_t n, unsigned char *out) {
     unsigned char h[32]; SHA256(d, n, h); RIPEMD160(h, 32, out);
@@ -592,6 +638,12 @@ int main(int argc, char **argv) {
     int glibc_direct = is_glibc && strstr(argv[1], "direct") != NULL;
     int is_java = strncmp(argv[1], "java", 4) == 0;
     int java_direct = is_java && strstr(argv[1], "direct") != NULL;
+    /* msvc / net: Microsoft CRT rand() and .NET System.Random.  The "39"
+     * suffix (msvc39/net39) selects BIP39 entropy; bare name = raw key. */
+    int is_msvc = strncmp(argv[1], "msvc", 4) == 0;
+    int msvc_direct = is_msvc && strstr(argv[1], "39") == NULL;
+    int is_net = strncmp(argv[1], "net", 3) == 0;
+    int net_direct = is_net && strstr(argv[1], "39") == NULL;
     int is_php31 = strncmp(argv[1], "php31", 5) == 0;
     int php31_big = is_php31 && strstr(argv[1], "31b") != NULL;
     int is_php = strncmp(argv[1], "php", 3) == 0 && !is_php31;
@@ -625,6 +677,7 @@ int main(int argc, char **argv) {
     int py_any = py_direct || py_master || py_sha256 || py_randbytes ||
                  py_randint || py_random || py_directbe;
     int is39 = strncmp(argv[1], "bip39", 5) == 0 ||
+               (is_msvc && !msvc_direct) || (is_net && !net_direct) ||
                ((is_lcg || is_glibc || is_java || is_php || is_mtlow) &&
                 !(lcg_direct || glibc_direct || java_direct || php_direct || is_phpco || mtlow_direct));
     /* sha256(<decimal timestamp>) style brainwallets: "shat", "shatd",
@@ -653,7 +706,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1], "md5r")) hkind = 7;
     else if (!strcmp(argv[1], "md5rh")) hkind = 8;
     int is_addrsha = strcmp(argv[1], "addrsha") == 0;
-    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct || php_direct || is_phpco || mtlow_direct;
+    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct || php_direct || is_phpco || mtlow_direct || msvc_direct || net_direct;
     uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
     uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
     int eb = (argc > 4) ? atoi(argv[4]) : 32;
@@ -892,10 +945,12 @@ int main(int argc, char **argv) {
                 else if (java_direct) { java_bytes(s, ent, 32); tag = "java_direct"; }
                 else if (php_direct) { php_key_at(s, mt_off, ent, !php_direct_new); tag = php_direct_new ? "php_directn" : "php_direct"; }
                 else if (mtlow_direct) { mt_bytes_low(s, ent, 32); tag = "mtlow_direct"; }
+                else if (msvc_direct) { msvc_bytes(s, ent, 32); tag = "msvc"; }
+                else if (net_direct) { net_bytes(s, ent, 32); tag = "net"; }
                 else mt_bytes(s, ent, 32);
                 if (is_direct) {
                     check_priv(ctx, s, "direct", ent);
-                } else if (lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct) {
+                } else if (lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct || msvc_direct || net_direct) {
                     check_priv(ctx, s, tag, ent);
                 } else {
                     unsigned char I[64]; hmac512((const unsigned char*)"Bitcoin seed", 12, ent, 32, I);
@@ -907,6 +962,8 @@ int main(int argc, char **argv) {
                 else if (is_java) java_bytes(s, ent, eb);
                 else if (is_php) php_bytes(s, ent, eb);
                 else if (is_mtlow) mt_bytes_low(s, ent, eb);
+                else if (is_msvc) msvc_bytes(s, ent, eb);
+                else if (is_net) net_bytes(s, ent, eb);
                 else mt_bytes(s, ent, eb);
                 if (is39) {
                     char mnem[512];
