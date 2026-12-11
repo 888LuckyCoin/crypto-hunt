@@ -27,9 +27,14 @@ CHUNK = 20000
 
 
 def load_pfx():
-    # Load big-endian on disk, convert once to native uint64 in RAM so
-    # batched searchsorted stays fast (640MB, fits in free RAM).
-    pfx = np.fromfile(PFX, dtype=">u8").astype(np.uint64)
+    # A pre-converted native-endian copy (mk_native_pfx.py) lets us load with
+    # a single 640MB allocation instead of fromfile().astype()'s 1.3GB peak,
+    # which matters when several crackers share an 8GB box.
+    native = os.path.join(ROOT, "rich", "union_full.pfx8.native.bin")
+    if os.path.exists(native):
+        pfx = np.fromfile(native, dtype=np.uint64)
+    else:
+        pfx = np.fromfile(PFX, dtype=">u8").astype(np.uint64)
     print("prefixes", len(pfx), file=sys.stderr, flush=True)
     return pfx
 

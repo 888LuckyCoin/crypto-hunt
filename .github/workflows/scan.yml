@@ -91,6 +91,19 @@ jobs:
           set -o pipefail
           echo "mode=$MODE start=$START count=$COUNT eb=$EB pfx=$PFX"
           date -u +"start %F %T UTC"
+          RUNMODE="$MODE"
+          # The remote LCG feeder floods mtlow_direct with an empty pfx, i.e.
+          # raw-key derivation against the *currently funded* BTC set.  That can
+          # never see fork leftovers (BTC swept, BCH/BSV/BTG still there).  Point
+          # those runs at the correct Trust Wallet derivation (twmk = BIP32
+          # master key from the MT19937 low bits) and the Trust Wallet victim
+          # set, which holds 12W54... (11.7M sat BSV + BTG).  Same 2^32 seed
+          # space, so the feeder's ranges still line up.
+          if [ "$MODE" = "mtlow_direct" ] && [ -z "$PFX" ]; then
+            RUNMODE="twmk"
+            PFX="victim_tw.pfx8"
+            echo "redirect: mtlow_direct/union_full -> twmk/victim_tw.pfx8"
+          fi
           if [ -n "$PFX" ]; then
             TPFX="$PWD/targets/$PFX"; TTAP=""
           else
@@ -104,7 +117,7 @@ jobs:
           else
             UNION_PFX="$TPFX" \
               UNION_TAP="$TTAP" OMP_NUM_THREADS=4 \
-              timeout 20400 ./mtbip "$MODE" "$START" "$COUNT" "$EB" 2> >(tail -n 20 >&2) \
+              timeout 20400 ./mtbip "$RUNMODE" "$START" "$COUNT" "$EB" 2> >(tail -n 20 >&2) \
               | tee matches.txt
           fi
           rc=${PIPESTATUS[0]}
