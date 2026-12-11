@@ -293,7 +293,10 @@ def fetch_logs_once():
             break
     todo = []
     for r in runs:
-        if r.get("name") != "scan" or r.get("status") != "completed":
+        path = r.get("path") or ""
+        if not (path.endswith("/scan.yml") or r.get("name") == "scan"):
+            continue
+        if r.get("status") != "completed":
             continue
         rid = str(r["id"])
         if rid in seen:
