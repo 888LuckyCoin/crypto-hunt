@@ -33,6 +33,16 @@ jobs:
         with:
           lfs: false
 
+      # The funded-address target is ~640 MB; restoring it from the Actions
+      # cache avoids re-downloading it on every one of the 20 concurrent jobs.
+      - name: cache targets
+        uses: actions/cache@v4
+        with:
+          path: |
+            targets/union_full.pfx8.bin
+            targets/union_full.tap.bin
+          key: union-full-pfx8-tap-2026-12-10
+
       - name: deps
         run: |
           sudo apt-get update -qq
