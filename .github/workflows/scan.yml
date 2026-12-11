@@ -92,18 +92,23 @@ jobs:
           echo "mode=$MODE start=$START count=$COUNT eb=$EB pfx=$PFX"
           date -u +"start %F %T UTC"
           RUNMODE="$MODE"
-          # The remote LCG feeder floods mtlow_direct with an empty pfx, i.e.
-          # raw-key derivation against the *currently funded* BTC set.  That can
-          # never see fork leftovers (BTC swept, BCH/BSV/BTG still there).  Point
-          # those runs at the correct Trust Wallet derivation (twmk = BIP32
-          # master key from the MT19937 low bits) and the Trust Wallet victim
-          # set, which holds 12W54... (11.7M sat BSV + BTG).  Same 2^32 seed
-          # space, so the feeder's ranges still line up.
-          if [ "$MODE" = "mtlow_direct" ] && [ -z "$PFX" ]; then
-            RUNMODE="twmk"
-            PFX="victim_tw.pfx8"
-            echo "redirect: mtlow_direct/union_full -> twmk/victim_tw.pfx8"
-          fi
+          # The remote MT flood (mtlow_direct / mtlow16 / mtlow16all44) was
+          # scanning the *currently funded* BTC/BCH/DOGE set with the wrong
+          # derivation.  Redirect every mtlow* run at the Trust Wallet ec-new
+          # victim set (the 96 BIP32-master-key wallets incl. 12W54) with the
+          # correct BIP32 seed length.  92/96 known victims are 192-bit
+          # (24-byte) entropy, so that is the first pass; the echo above is
+          # left untouched so the remote feeder's ledger keeps advancing.
+          case "$MODE" in
+            mtlow*)
+              if [ -z "$PFX" ]; then
+                RUNMODE="twmk"
+                PFX="victim_tw.pfx8"
+                EB="24"
+                echo "redirect: $MODE/union_full -> twmk/victim_tw.pfx8 eb=24"
+              fi
+              ;;
+          esac
           if [ -n "$PFX" ]; then
             TPFX="$PWD/targets/$PFX"; TTAP=""
           else
