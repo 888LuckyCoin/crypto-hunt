@@ -21,6 +21,7 @@
 #include <string.h>
 #include <arpa/inet.h>
 #include <openssl/sha.h>
+#include <openssl/md5.h>
 #include <openssl/ripemd.h>
 #include <openssl/hmac.h>
 #include <openssl/evp.h>
@@ -54,6 +55,11 @@ static uint32_t mt_next(uint32_t *mt, int *mti) {
 static void mt_bytes(uint32_t seed, unsigned char *out, int n) {
     uint32_t mt[624]; int mti = 624; mt_init(mt, seed);
     for (int i = 0; i < n; i++) out[i] = (unsigned char)(mt_next(mt, &mti) >> 24);
+}
+/* PHP mt_rand(0,255): php_mt_rand() = mt_next() >> 1, then % 256. */
+static void php_bytes(uint32_t seed, unsigned char *out, int n) {
+    uint32_t mt[624]; int mti = 624; mt_init(mt, seed);
+    for (int i = 0; i < n; i++) out[i] = (unsigned char)((mt_next(mt, &mti) >> 1) & 0xFF);
 }
 
 /* ---------- Apple/BSD MINSTD rand() used by trezor-crypto random32() on iOS
@@ -454,16 +460,29 @@ int main(int argc, char **argv) {
     int glibc_direct = is_glibc && strstr(argv[1], "direct") != NULL;
     int is_java = strncmp(argv[1], "java", 4) == 0;
     int java_direct = is_java && strstr(argv[1], "direct") != NULL;
+    int is_php = strncmp(argv[1], "php", 3) == 0;
+    int php_direct = is_php && strstr(argv[1], "direct") != NULL;
     int is39 = strcmp(argv[1], "bip39") == 0 ||
-               ((is_lcg || is_glibc || is_java) && !(lcg_direct || glibc_direct || java_direct));
+               ((is_lcg || is_glibc || is_java || is_php) &&
+                !(lcg_direct || glibc_direct || java_direct || php_direct));
     /* sha256(<decimal timestamp>) style brainwallets: "shat", "shatd",
      * "shath" (hex form), "shathd" (double sha256 of hex form). */
     int is_shat = strcmp(argv[1], "shat") == 0;
     int is_shatd = strcmp(argv[1], "shatd") == 0;
     int is_shath = strcmp(argv[1], "shath") == 0;
     int is_shathd = strcmp(argv[1], "shathd") == 0;
+    /* md5/sha1/sha512 of the decimal or hex unix timestamp, used directly
+     * as a private key.  1=md5t 2=md5th 3=sha1t 4=sha1th 5=sha512t
+     * 6=sha512th */
+    int hkind = 0;
+    if (!strcmp(argv[1], "md5t")) hkind = 1;
+    else if (!strcmp(argv[1], "md5th")) hkind = 2;
+    else if (!strcmp(argv[1], "sha1t")) hkind = 3;
+    else if (!strcmp(argv[1], "sha1th")) hkind = 4;
+    else if (!strcmp(argv[1], "sha512t")) hkind = 5;
+    else if (!strcmp(argv[1], "sha512th")) hkind = 6;
     int is_addrsha = strcmp(argv[1], "addrsha") == 0;
-    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct;
+    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct || php_direct;
     uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
     uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
     int eb = (argc > 4) ? atoi(argv[4]) : 32;
@@ -587,6 +606,37 @@ int main(int argc, char **argv) {
                 done++;
                 continue;
             }
+            if (hkind) {
+                char sbuf[24]; int sl;
+                int hexform = (hkind == 2 || hkind == 4 || hkind == 6);
+                sl = hexform ? snprintf(sbuf, sizeof(sbuf), "%x", s)
+                             : snprintf(sbuf, sizeof(sbuf), "%u", s);
+                unsigned char h[64];
+                const char *tag;
+                if (hkind <= 2) {
+                    /* md5($ts) in PHP/JS is a 32-char hex string, which is
+                     * exactly a 32-byte private key. */
+                    unsigned char d[16];
+                    MD5((const unsigned char*)sbuf, sl, d);
+                    for (int i = 0; i < 16; i++) snprintf((char*)h + 2*i, 3, "%02x", d[i]);
+                    tag = hexform ? "md5th" : "md5t";
+                } else if (hkind <= 4) {
+                    /* raw sha1 (20 bytes), left-padded to 32. */
+                    unsigned char d[20]; memset(h, 0, 32);
+                    SHA1((const unsigned char*)sbuf, sl, d);
+                    memcpy(h + 12, d, 20);
+                    tag = hexform ? "sha1th" : "sha1t";
+                } else {
+                    /* first 32 bytes of sha512 (substr of the hex digest). */
+                    unsigned char d[64];
+                    SHA512((const unsigned char*)sbuf, sl, d);
+                    memcpy(h, d, 32);
+                    tag = hexform ? "sha512th" : "sha512t";
+                }
+                check_priv(ctx, s, tag, h);
+                done++;
+                continue;
+            }
             if (is_shat || is_shatd || is_shath || is_shathd) {
                 char sbuf[24]; int sl;
                 if (is_shath || is_shathd) sl = snprintf(sbuf, sizeof(sbuf), "%x", s);
@@ -603,10 +653,11 @@ int main(int argc, char **argv) {
                 if (lcg_direct) { lcg_bytes(s, lcg_mult, lcg_vA, ent, 32); tag = lcg_vA ? "lcgA_direct" : "lcgB_direct"; }
                 else if (glibc_direct) { glibc_bytes(s, glibc_vA, ent, 32); tag = glibc_vA ? "glibcA_direct" : "glibcB_direct"; }
                 else if (java_direct) { java_bytes(s, ent, 32); tag = "java_direct"; }
+                else if (php_direct) { php_bytes(s, ent, 32); tag = "php_direct"; }
                 else mt_bytes(s, ent, 32);
                 if (is_direct) {
                     check_priv(ctx, s, "direct", ent);
-                } else if (lcg_direct || glibc_direct || java_direct) {
+                } else if (lcg_direct || glibc_direct || java_direct || php_direct) {
                     check_priv(ctx, s, tag, ent);
                 } else {
                     unsigned char I[64]; hmac512((const unsigned char*)"Bitcoin seed", 12, ent, 32, I);
@@ -616,6 +667,7 @@ int main(int argc, char **argv) {
                 if (is_lcg) lcg_bytes(s, lcg_mult, lcg_vA, ent, eb);
                 else if (is_glibc) glibc_bytes(s, glibc_vA, ent, eb);
                 else if (is_java) java_bytes(s, ent, eb);
+                else if (is_php) php_bytes(s, ent, eb);
                 else mt_bytes(s, ent, eb);
                 if (is39) {
                     char mnem[512];
