@@ -464,7 +464,8 @@ static void init_paths(int allcoin, int only44) {
     NPATHS = 0;
     if (!allcoin) {
         const int ps[3] = {44, 49, 84};
-        for (int i = 0; i < 3; i++) {
+        int np = only44 ? 1 : 3;
+        for (int i = 0; i < np; i++) {
             PATHS[NPATHS][0] = ps[i]; PATHS[NPATHS][1] = 0; PATHS[NPATHS][2] = 0;
             PATHS[NPATHS][3] = 0; PATHS[NPATHS][4] = 0;
             for (int d = 0; d < 5; d++) PATH_HARD[NPATHS][d] = (d < 3);
@@ -551,7 +552,7 @@ int main(int argc, char **argv) {
     int py_directbe = strcmp(argv[1], "pydirectbe") == 0;
     int py_any = py_direct || py_master || py_sha256 || py_randbytes ||
                  py_randint || py_random || py_directbe;
-    int is39 = strcmp(argv[1], "bip39") == 0 ||
+    int is39 = strncmp(argv[1], "bip39", 5) == 0 ||
                ((is_lcg || is_glibc || is_java || is_php || is_mtlow) &&
                 !(lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct));
     /* sha256(<decimal timestamp>) style brainwallets: "shat", "shatd",
@@ -585,7 +586,7 @@ int main(int argc, char **argv) {
     uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
     int eb = (argc > 4) ? atoi(argv[4]) : 32;
     int allcoin = strstr(argv[1], "all") != NULL;
-    int only44 = strstr(argv[1], "all44") != NULL;
+    int only44 = strstr(argv[1], "all44") != NULL || strstr(argv[1], "only44") != NULL;
     init_paths(allcoin, only44);
 
     g_bloom = calloc(BLOOM_BITS / 8, 1);
