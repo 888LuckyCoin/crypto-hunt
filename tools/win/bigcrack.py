@@ -27,6 +27,12 @@ CHUNK = 20000
 
 
 def load_pfx():
+    # BIGCRACK_PFX overrides the target (used by the self-test).
+    env = os.environ.get("BIGCRACK_PFX")
+    if env:
+        pfx = np.fromfile(env, dtype=np.uint64)
+        print("prefixes", len(pfx), file=sys.stderr, flush=True)
+        return pfx
     # A pre-converted native-endian copy (mk_native_pfx.py) lets us load with
     # a single 640MB allocation instead of fromfile().astype()'s 1.3GB peak,
     # which matters when several crackers share an 8GB box.
