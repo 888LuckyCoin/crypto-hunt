@@ -503,6 +503,8 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1], "sha1th")) hkind = 4;
     else if (!strcmp(argv[1], "sha512t")) hkind = 5;
     else if (!strcmp(argv[1], "sha512th")) hkind = 6;
+    else if (!strcmp(argv[1], "md5r")) hkind = 7;
+    else if (!strcmp(argv[1], "md5rh")) hkind = 8;
     int is_addrsha = strcmp(argv[1], "addrsha") == 0;
     int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct;
     uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
@@ -637,7 +639,7 @@ int main(int argc, char **argv) {
             }
             if (hkind) {
                 char sbuf[24]; int sl;
-                int hexform = (hkind == 2 || hkind == 4 || hkind == 6);
+                int hexform = (hkind == 2 || hkind == 4 || hkind == 6 || hkind == 8);
                 sl = hexform ? snprintf(sbuf, sizeof(sbuf), "%x", s)
                              : snprintf(sbuf, sizeof(sbuf), "%u", s);
                 unsigned char h[64];
@@ -649,6 +651,12 @@ int main(int argc, char **argv) {
                     MD5((const unsigned char*)sbuf, sl, d);
                     for (int i = 0; i < 16; i++) snprintf((char*)h + 2*i, 3, "%02x", d[i]);
                     tag = hexform ? "md5th" : "md5t";
+                } else if (hkind >= 7) {
+                    /* md5 digest parsed as a 16-byte big-endian integer. */
+                    unsigned char d[16]; memset(h, 0, 32);
+                    MD5((const unsigned char*)sbuf, sl, d);
+                    memcpy(h + 16, d, 16);
+                    tag = hexform ? "md5rh" : "md5r";
                 } else if (hkind <= 4) {
                     /* raw sha1 (20 bytes), left-padded to 32. */
                     unsigned char d[20]; memset(h, 0, 32);
