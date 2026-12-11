@@ -8,8 +8,8 @@ coin: btc | bch | doge | btg
 import json, socket, ssl, sys, hashlib, time, os
 
 SERVERS = {
-    "btc": [("electrum.blockstream.info", 50002), ("fortress.qtornado.com", 50002),
-            ("electrum.emzy.de", 50002)],
+    "btc": [("fortress.qtornado.com", 50002), ("electrum.emzy.de", 50002),
+            ("electrum.blockstream.info", 50002)],
     "bch": [("bch.imaginary.cash", 50002), ("electroncash.dk", 50002),
             ("bch.loping.net", 50002)],
     "doge": [("electrum.dogechain.info", 50002), ("doge.aftrek.org", 50002)],
