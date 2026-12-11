@@ -1,5 +1,8 @@
 name: scan
 
+# Make each run identifiable from the API / Actions list.
+run-name: "${{ inputs.mode }} ${{ inputs.start }} ${{ inputs.count }} ${{ inputs.pfx }}"
+
 on:
   workflow_dispatch:
     inputs:

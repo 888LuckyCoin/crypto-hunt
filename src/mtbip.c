@@ -710,7 +710,10 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1], "md5r")) hkind = 7;
     else if (!strcmp(argv[1], "md5rh")) hkind = 8;
     int is_addrsha = strcmp(argv[1], "addrsha") == 0;
-    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct || php_direct || is_phpco || mtlow_direct || msvc_direct || net_direct;
+    /* twmk: Trust Wallet LSB byte consumption, 32 bytes used as a raw
+     * BIP32 seed (HMAC-SHA512 "Bitcoin seed") without any derivation. */
+    int is_twmk = strcmp(argv[1], "twmk") == 0;
+    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct || php_direct || is_phpco || mtlow_direct || msvc_direct || net_direct || is_twmk;
     uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
     uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
     int eb = (argc > 4) ? atoi(argv[4]) : 32;
@@ -965,6 +968,7 @@ int main(int argc, char **argv) {
                 else if (mtlow_direct) { mt_bytes_low(s, ent, 32); tag = "mtlow_direct"; }
                 else if (msvc_direct) { msvc_bytes(s, ent, 32); tag = "msvc"; }
                 else if (net_direct) { net_bytes(s, ent, 32); tag = "net"; }
+                else if (is_twmk) { mt_bytes_low(s, ent, 32); tag = "twmk"; }
                 else mt_bytes(s, ent, 32);
                 if (is_direct) {
                     check_priv(ctx, s, "direct", ent);
@@ -972,7 +976,7 @@ int main(int argc, char **argv) {
                     check_priv(ctx, s, tag, ent);
                 } else {
                     unsigned char I[64]; hmac512((const unsigned char*)"Bitcoin seed", 12, ent, 32, I);
-                    check_priv(ctx, s, "masterkey", I);
+                    check_priv(ctx, s, is_twmk ? "twmk" : "masterkey", I);
                 }
             } else {
                 if (is_lcg) lcg_bytes(s, lcg_mult, lcg_vA, ent, eb);
