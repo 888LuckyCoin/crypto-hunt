@@ -310,9 +310,9 @@ static void b58enc(const unsigned char *data, int len, char *out) {
     for (int i = tlen - 1; i >= 0; i--) out[p++] = tmp[i];
     out[p] = 0;
 }
-static void h160_to_p2pkh(const unsigned char *h, char *out) {
+static void h160_to_p2pkh(const unsigned char *h, char *out, unsigned char ver) {
     unsigned char payload[25];
-    payload[0] = 0x00;
+    payload[0] = ver;
     memcpy(payload + 1, h, 20);
     unsigned char chk[32];
     SHA256(payload, 21, chk); SHA256(chk, 32, chk);
@@ -526,7 +526,10 @@ int main(int argc, char **argv) {
     }
 
     unsigned char *src = NULL;
+    unsigned char addrver = 0x00;
     if (is_addrsha) {
+        const char *vs = getenv("ADDR_VER");
+        if (vs && *vs) addrver = (unsigned char)strtoul(vs, NULL, 16);
         const char *sp = getenv("SRC_H160");
         if (!sp || !*sp) sp = "/opt/crypto/rich/union_full.h160";
         FILE *fp = fopen(sp, "r");
@@ -577,7 +580,7 @@ int main(int argc, char **argv) {
             }
             if (is_addrsha) {
                 char addr[64];
-                h160_to_p2pkh(src + j * 20, addr);
+                h160_to_p2pkh(src + j * 20, addr, addrver);
                 unsigned char k[32];
                 SHA256((const unsigned char*)addr, strlen(addr), k);
                 check_priv(ctx, (uint32_t)j, "addrsha", k);
