@@ -15,6 +15,7 @@ PY = sys.executable
 FEED = os.path.join(ROOT, "tools", "win", "feed.py")
 WATCH = os.path.join(ROOT, "tools", "win", "watch_funded.py")
 TWWATCH = os.path.join(ROOT, "tools", "win", "tw_watch.py")
+PHPWATCH = os.path.join(ROOT, "tools", "win", "php_watch.py")
 STATUS = os.path.join(ROOT, "tools", "win", "status.py")
 PUBLISH = os.path.join(ROOT, "tools", "win", "publish.py")
 AGGREGATE = os.path.join(ROOT, "tools", "win", "aggregate.py")
@@ -58,6 +59,10 @@ def main():
             # Instant sweep of the known live 12W54 key the moment it is found.
             subprocess.run([PY, TWWATCH], cwd=ROOT, timeout=1800,
                            stdout=open(os.path.join(WIN, "tw_watch.out"), "ab"),
+                           stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
+            # Instant sweep of live PHPCoinAddress leftovers as phpco16 finds them.
+            subprocess.run([PY, PHPWATCH], cwd=ROOT, timeout=1800,
+                           stdout=open(os.path.join(WIN, "php_watch.out"), "ab"),
                            stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
             if tick % 10 == 0:
                 for script, name in ((AGGREGATE, "aggregate.log"),

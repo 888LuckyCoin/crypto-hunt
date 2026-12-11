@@ -98,14 +98,25 @@ BTG dust keys (0.00298 BTG) but none of the BSV ones.
 - `twmk` eb=256/32/16 tail (low value, fills spare slots).
 
 ### PC (4 cores)
-- Three `bigcrack.py` workers matching **80,373,646 currently-funded BTC
-  address prefixes** (`union_full.pfx8`) against crackstation-human-only
-  (2 shards), rockyou, gutenberg phrases and the 394k brainwallet list.
+- `bigcrack.py` finished ~80M phrases (crackstation-human-only 2 shards,
+  gutenberg, 394k brainwallet list) against **80,373,646 currently-funded
+  BTC address prefixes** (`union_full.pfx8`): **0 hits**.
+- Investigating the phpco **stream-offset** structure: victims appear at
+  stream offsets well beyond the first 16 keys, so a plain `phpco16` sweep
+  may not cover the whole victim set. Verifying which of the 7,158 known
+  seeds reproduce the 14 funded BSV addresses at higher offsets.
 
-### Fork-leftover scan (Milk Sad, all patterns)
-- 295,238 unique victim hash160s checked live on BTG (done: 0.1436 BTG
-  funded), BCH (0), DOGE (0), BSV (in progress, 1 dust so far). Fork money
-  concentrates in the PHPCoinAddress and Trust Wallet sets.
+### Fork-leftover scan (Milk Sad, all patterns) — COMPLETE
+- **295,238 unique victim hash160s checked live on all five chains.**
+  - BTC: **0** funded (every victim's BTC already swept)
+  - BCH: **0** funded
+  - DOGE: **0** funded
+  - BTG: 159 funded, 0.14356318 BTG total (dust)
+  - BSV: 14 funded, 0.11873196 BSV total (all from the PHPCoinAddress set)
+- Litecoin-format victims cross-checked on DOGE/BCH: **0**.
+- Conclusion: fork money exists **only** in the PHPCoinAddress (phpco) set.
+  Every other Milk Sad pool (bx/Trust, dart, LCG, minstd, brainwallet) was
+  swept on every chain.
 
 ### Watchers
 - `watchdog.py` owns `feed.py`, runs the funded-key detector every 60 s,
