@@ -41,6 +41,9 @@ TASKS = [
     # handful of hash160s but holds the two largest BTG balances (52.82M and
     # 3.35M sat).  A full 2^32 sweep of the LCG48271-A stream is ~134 jobs.
     ("lcg48271A_direct", "32", "victim_minstd.pfx8", 0, FULL, 32_000_000),
+    # Trust Wallet MT19937 -> BIP32 master key (no derivation).  Holds the
+    # 12W54 key: 23.55M sat BTG + 11.74M sat BSV on the same hash160.
+    ("twmk", "32", "victim_tw.pfx8", 0, FULL, 32_000_000),
     ("phpco1", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
     ("phpcon1", "32", "victim_phpnew.pfx8", 0, FULL, 32_000_000),
     # Then cover offsets 1-3 in case some wallet used a later key.
@@ -64,7 +67,6 @@ TASKS = [
     ("phpcon16", "32", "victim_phpnew.pfx8", 0, FULL, 2_000_000),
     # Other weak-PRNG victim sets.  These recover swept-on-BTC wallets whose
     # BCH/BSV/BTG/DOGE balances may still be unclaimed.
-    ("twmk", "32", "victim_tw.pfx8", 0, FULL, 2_000_000),
     ("bip32", "32", "victim_bx.pfx8", 0, FULL, 2_000_000),
     # Cheap unix-timestamp window: if the site called mt_srand(time())
     # explicitly the seed equals the timestamp and this finds it in ~9% of
