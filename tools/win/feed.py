@@ -36,9 +36,12 @@ TASKS = [
     # emits, exactly matching Milk Sad's 2^41 byte-candidate search.
     # Fast pass: the first generated key (offset 0) is the funded one for
     # ~all seeds (the 1.67 addresses/seed ratio is compressed+uncompressed
-    # of a single key).  phpco4 also covers offsets 1-3 cheaply.
-    ("phpco4", "32", "victim_phpold.pfx8", 0, FULL, 16_000_000),
-    ("phpcon4", "32", "victim_phpnew.pfx8", 0, FULL, 16_000_000),
+    # of a single key), so a 1-key pass is 4x cheaper than phpco4.
+    ("phpco1", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpcon1", "32", "victim_phpnew.pfx8", 0, FULL, 32_000_000),
+    # Then cover offsets 1-3 in case some wallet used a later key.
+    ("phpco4", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpcon4", "32", "victim_phpnew.pfx8", 0, FULL, 32_000_000),
     # --- brainwallets: dictionary and timestamp phrases hashed to a key.
     # targets/words.txt is the curated 394k brainwallet list.  Scan both the
     # live UTXO set (BTC/BCH/DOGE) and the published victim set (recovers
