@@ -95,10 +95,15 @@ static void py_bytes_words(uint32_t seed, unsigned char *out, int n) {
         out[i*4+3] = (unsigned char)((v >> 24) & 0xff);
     }
 }
-/* random.randbytes(32): high byte of each CPython output. */
+/* random.randbytes(32) == getrandbits(256).to_bytes(32, "little"). */
 static void py_bytes_randbytes(uint32_t seed, unsigned char *out, int n) {
-    uint32_t mt[624]; int mti = 624; mt_init_py(mt, seed);
-    for (int i = 0; i < n; i++) out[i] = (unsigned char)(mt_next(mt, &mti) >> 24);
+    py_bytes_words(seed, out, n);
+}
+/* getrandbits(256).to_bytes(32, "big"). */
+static void py_bytes_words_be(uint32_t seed, unsigned char *out, int n) {
+    unsigned char t[32];
+    py_bytes_words(seed, t, 32);
+    for (int i = 0; i < n; i++) out[i] = t[n - 1 - i];
 }
 /* random.randint(0,255): getrandbits(8) with rejection. */
 static void py_bytes_randint(uint32_t seed, unsigned char *out, int n) {
@@ -543,7 +548,9 @@ int main(int argc, char **argv) {
     int py_randbytes = strcmp(argv[1], "pyrandbytes") == 0;
     int py_randint = strcmp(argv[1], "pyrandint") == 0;
     int py_random = strcmp(argv[1], "pyrandom") == 0;
-    int py_any = py_direct || py_master || py_sha256 || py_randbytes || py_randint || py_random;
+    int py_directbe = strcmp(argv[1], "pydirectbe") == 0;
+    int py_any = py_direct || py_master || py_sha256 || py_randbytes ||
+                 py_randint || py_random || py_directbe;
     int is39 = strcmp(argv[1], "bip39") == 0 ||
                ((is_lcg || is_glibc || is_java || is_php || is_mtlow) &&
                 !(lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct));
@@ -768,6 +775,7 @@ int main(int argc, char **argv) {
                 if (py_randbytes) py_bytes_randbytes(s, ent, 32);
                 else if (py_randint) py_bytes_randint(s, ent, 32);
                 else if (py_random) py_bytes_random(s, ent, 32);
+                else if (py_directbe) py_bytes_words_be(s, ent, 32);
                 else py_bytes_words(s, ent, 32);
                 if (py_master) {
                     unsigned char I[64];
@@ -779,7 +787,8 @@ int main(int argc, char **argv) {
                 } else {
                     const char *tag = py_randbytes ? "pyrandbytes" :
                                       py_randint ? "pyrandint" :
-                                      py_random ? "pyrandom" : "pydirect";
+                                      py_random ? "pyrandom" :
+                                      py_directbe ? "pydirectbe" : "pydirect";
                     check_priv(ctx, s, tag, ent);
                 }
                 done++;
