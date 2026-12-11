@@ -17,5 +17,6 @@ while ($true) {
     & $py (Join-Path $root "tools\win\status.py") *>> (Join-Path $root "hunt\win\status.log")
     & $py (Join-Path $root "tools\win\publish.py") *>> (Join-Path $root "hunt\win\publish.log")
     & $py (Join-Path $root "tools\win\verify.py") *>> (Join-Path $root "hunt\win\verify.out")
-    Start-Sleep -Seconds 300
+    & $py (Join-Path $root "tools\win\watch_funded.py") *>> (Join-Path $root "hunt\win\watch_funded.out")
+    Start-Sleep -Seconds 120
 }
