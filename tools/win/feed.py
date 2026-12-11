@@ -34,6 +34,12 @@ TASKS = [
     # targeting the victim hash160 set.  A full 2^32 sweep of the exact
     # stream finds each seed; phpco16 covers the 16 keys (512 bytes) a seed
     # emits, exactly matching Milk Sad's 2^41 byte-candidate search.
+    # Fast pass: the first generated key (offset 0) is the funded one for
+    # ~all seeds (the 1.67 addresses/seed ratio is compressed+uncompressed
+    # of a single key).  phpco4 also covers offsets 1-3 cheaply.
+    ("phpco4", "32", "victim_phpold.pfx8", 0, FULL, 16_000_000),
+    ("phpcon4", "32", "victim_phpnew.pfx8", 0, FULL, 16_000_000),
+    # Thorough pass over all 16 keys (512 bytes) a seed emits.
     ("phpco16", "32", "victim_phpold.pfx8", 0, FULL, 2_000_000),
     ("phpcon16", "32", "victim_phpnew.pfx8", 0, FULL, 2_000_000),
     # Other weak-PRNG victim sets.  These recover swept-on-BTC wallets whose
