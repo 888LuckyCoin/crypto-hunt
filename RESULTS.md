@@ -1,6 +1,6 @@
 # Hunt results
 
-Updated: 2026-12-11T06:41:13Z
+Updated: 2026-12-11T07:42:25Z
 
 ## Matches
 ```
@@ -35,7 +35,7 @@ bcfeb728b584253d5f3f70bcb780e9ef218a68f4:n:(hex)priv:000000000000000000000000000
 ## Status
 ```
 crypto hunt status
-updated: 2026-12-11T06:41:03Z
+updated: 2026-12-11T07:42:21Z
 
 local MT direct matches : 0
 local MT masterkey match: 0
@@ -45,7 +45,8 @@ brainwallet matches     : 0
 leak matches            : 0
 
 tmux sessions:
-  opencode: 1 windows (created Fri Dec 11 07:16:02 2026)
+  opencode: 1 windows (created Fri Dec 11 07:48:14 2026)
+  serve: 1 windows (created Fri Dec 11 08:38:29 2026)
 
 last queue lines:
   # 0 / 2000000
@@ -53,5 +54,5 @@ last queue lines:
   # 0 / 2000000
   # 0 / 2000000
   # 0 / 2000000
-  # 0 / 1000000
+  # 0 / 2000000
 ```
