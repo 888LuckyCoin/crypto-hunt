@@ -61,6 +61,24 @@ static void php_bytes(uint32_t seed, unsigned char *out, int n) {
     uint32_t mt[624]; int mti = 624; mt_init(mt, seed);
     for (int i = 0; i < n; i++) out[i] = (unsigned char)((mt_next(mt, &mti) >> 1) & 0xFF);
 }
+/* Trust Wallet extension (CVE-2023-31290): byte = mt_next() & 0xFF. */
+static void mt_bytes_low(uint32_t seed, unsigned char *out, int n) {
+    uint32_t mt[624]; int mti = 624; mt_init(mt, seed);
+    for (int i = 0; i < n; i++) out[i] = (unsigned char)(mt_next(mt, &mti) & 0xFF);
+}
+/* PHP `$k |= mt_rand() << (31*i)` (or big-endian) used directly as key.
+ * 8*31 = 248 bits < secp256k1 n, so no reduction needed. */
+static void php31_key(uint32_t seed, unsigned char *out, int bigendian) {
+    uint32_t mt[624]; int mti = 624; mt_init(mt, seed);
+    unsigned char b[32]; memset(b, 0, 32);
+    for (int i = 0; i < 8; i++) {
+        uint32_t v = mt_next(mt, &mti) >> 1;   /* 31 bits */
+        int shift = bigendian ? (7 - i) * 31 : i * 31;
+        for (int j = 0; j < 31; j++)
+            if ((v >> j) & 1) b[31 - (shift + j) / 8] |= (unsigned char)(1u << ((shift + j) % 8));
+    }
+    memcpy(out, b, 32);
+}
 
 /* ---------- Apple/BSD MINSTD rand() used by trezor-crypto random32() on iOS
  * (CVE-2024-23660, Trust Wallet).  rand() is Park-Miller MINSTD:
@@ -460,11 +478,15 @@ int main(int argc, char **argv) {
     int glibc_direct = is_glibc && strstr(argv[1], "direct") != NULL;
     int is_java = strncmp(argv[1], "java", 4) == 0;
     int java_direct = is_java && strstr(argv[1], "direct") != NULL;
-    int is_php = strncmp(argv[1], "php", 3) == 0;
+    int is_php31 = strncmp(argv[1], "php31", 5) == 0;
+    int php31_big = is_php31 && strstr(argv[1], "31b") != NULL;
+    int is_php = strncmp(argv[1], "php", 3) == 0 && !is_php31;
     int php_direct = is_php && strstr(argv[1], "direct") != NULL;
+    int is_mtlow = strncmp(argv[1], "mtlow", 5) == 0;
+    int mtlow_direct = is_mtlow && strstr(argv[1], "direct") != NULL;
     int is39 = strcmp(argv[1], "bip39") == 0 ||
-               ((is_lcg || is_glibc || is_java || is_php) &&
-                !(lcg_direct || glibc_direct || java_direct || php_direct));
+               ((is_lcg || is_glibc || is_java || is_php || is_mtlow) &&
+                !(lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct));
     /* sha256(<decimal timestamp>) style brainwallets: "shat", "shatd",
      * "shath" (hex form), "shathd" (double sha256 of hex form). */
     int is_shat = strcmp(argv[1], "shat") == 0;
@@ -482,7 +504,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[1], "sha512t")) hkind = 5;
     else if (!strcmp(argv[1], "sha512th")) hkind = 6;
     int is_addrsha = strcmp(argv[1], "addrsha") == 0;
-    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct || php_direct;
+    int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct;
     uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
     uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
     int eb = (argc > 4) ? atoi(argv[4]) : 32;
@@ -606,6 +628,13 @@ int main(int argc, char **argv) {
                 done++;
                 continue;
             }
+            if (is_php31) {
+                unsigned char k[32];
+                php31_key(s, k, php31_big);
+                check_priv(ctx, s, php31_big ? "php31b" : "php31", k);
+                done++;
+                continue;
+            }
             if (hkind) {
                 char sbuf[24]; int sl;
                 int hexform = (hkind == 2 || hkind == 4 || hkind == 6);
@@ -654,10 +683,11 @@ int main(int argc, char **argv) {
                 else if (glibc_direct) { glibc_bytes(s, glibc_vA, ent, 32); tag = glibc_vA ? "glibcA_direct" : "glibcB_direct"; }
                 else if (java_direct) { java_bytes(s, ent, 32); tag = "java_direct"; }
                 else if (php_direct) { php_bytes(s, ent, 32); tag = "php_direct"; }
+                else if (mtlow_direct) { mt_bytes_low(s, ent, 32); tag = "mtlow_direct"; }
                 else mt_bytes(s, ent, 32);
                 if (is_direct) {
                     check_priv(ctx, s, "direct", ent);
-                } else if (lcg_direct || glibc_direct || java_direct || php_direct) {
+                } else if (lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct) {
                     check_priv(ctx, s, tag, ent);
                 } else {
                     unsigned char I[64]; hmac512((const unsigned char*)"Bitcoin seed", 12, ent, 32, I);
@@ -668,6 +698,7 @@ int main(int argc, char **argv) {
                 else if (is_glibc) glibc_bytes(s, glibc_vA, ent, eb);
                 else if (is_java) java_bytes(s, ent, eb);
                 else if (is_php) php_bytes(s, ent, eb);
+                else if (is_mtlow) mt_bytes_low(s, ent, eb);
                 else mt_bytes(s, ent, eb);
                 if (is39) {
                     char mnem[512];
