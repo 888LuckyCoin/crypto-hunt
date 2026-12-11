@@ -45,7 +45,9 @@ jobs:
 
       - name: deps
         run: |
-          sudo apt-get update -qq
+          # the runner image ships a microsoft apt repo that intermittently 403s
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* 2>/dev/null || true
+          sudo apt-get update -qq || true
           sudo apt-get install -y -qq build-essential libssl-dev libsecp256k1-dev zlib1g-dev
 
       - name: target set
