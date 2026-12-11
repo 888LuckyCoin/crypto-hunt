@@ -66,6 +66,58 @@ static void mt_bytes_low(uint32_t seed, unsigned char *out, int n) {
     uint32_t mt[624]; int mti = 624; mt_init(mt, seed);
     for (int i = 0; i < n; i++) out[i] = (unsigned char)(mt_next(mt, &mti) & 0xFF);
 }
+/* CPython random.seed(int) for a small int: init_by_array([seed]). */
+static void mt_init_py(uint32_t *mt, uint32_t s) {
+    uint32_t key[1]; key[0] = s;
+    mt_init(mt, 19650218u);
+    int i = 1, j = 0;
+    for (int k = 624; k > 0; k--) {
+        mt[i] = (mt[i] ^ ((mt[i-1] ^ (mt[i-1] >> 30)) * 1664525u)) + key[j] + (uint32_t)j;
+        i++; j++;
+        if (i >= 624) { mt[0] = mt[623]; i = 1; }
+        if (j >= 1) j = 0;
+    }
+    for (int k = 623; k > 0; k--) {
+        mt[i] = (mt[i] ^ ((mt[i-1] ^ (mt[i-1] >> 30)) * 1566083941u)) - (uint32_t)i;
+        i++;
+        if (i >= 624) { mt[0] = mt[623]; i = 1; }
+    }
+    mt[0] = 0x80000000u;
+}
+/* Python getrandbits(256): eight 32-bit outputs, little-endian words. */
+static void py_bytes_words(uint32_t seed, unsigned char *out, int n) {
+    uint32_t mt[624]; int mti = 624; mt_init_py(mt, seed);
+    for (int i = 0; i < n / 4; i++) {
+        uint32_t v = mt_next(mt, &mti);
+        out[i*4+0] = (unsigned char)(v & 0xff);
+        out[i*4+1] = (unsigned char)((v >> 8) & 0xff);
+        out[i*4+2] = (unsigned char)((v >> 16) & 0xff);
+        out[i*4+3] = (unsigned char)((v >> 24) & 0xff);
+    }
+}
+/* random.randbytes(32): high byte of each CPython output. */
+static void py_bytes_randbytes(uint32_t seed, unsigned char *out, int n) {
+    uint32_t mt[624]; int mti = 624; mt_init_py(mt, seed);
+    for (int i = 0; i < n; i++) out[i] = (unsigned char)(mt_next(mt, &mti) >> 24);
+}
+/* random.randint(0,255): getrandbits(8) with rejection. */
+static void py_bytes_randint(uint32_t seed, unsigned char *out, int n) {
+    uint32_t mt[624]; int mti = 624; mt_init_py(mt, seed);
+    for (int i = 0; i < n; i++) {
+        uint32_t r;
+        do { r = mt_next(mt, &mti) >> 23; } while (r >= 256);
+        out[i] = (unsigned char)r;
+    }
+}
+/* int(random.random() * 256) per byte. */
+static void py_bytes_random(uint32_t seed, unsigned char *out, int n) {
+    uint32_t mt[624]; int mti = 624; mt_init_py(mt, seed);
+    for (int i = 0; i < n; i++) {
+        uint32_t a = mt_next(mt, &mti) >> 5, b = mt_next(mt, &mti) >> 6;
+        double x = (a * 67108864.0 + b) / 9007199254740992.0;
+        out[i] = (unsigned char)((int)(x * 256.0));
+    }
+}
 /* PHP `$k |= mt_rand() << (31*i)` (or big-endian) used directly as key.
  * 8*31 = 248 bits < secp256k1 n, so no reduction needed. */
 static void php31_key(uint32_t seed, unsigned char *out, int bigendian) {
@@ -484,6 +536,14 @@ int main(int argc, char **argv) {
     int php_direct = is_php && strstr(argv[1], "direct") != NULL;
     int is_mtlow = strncmp(argv[1], "mtlow", 5) == 0;
     int mtlow_direct = is_mtlow && strstr(argv[1], "direct") != NULL;
+    /* CPython random.seed(time()); common one-liner wallets. */
+    int py_direct = strcmp(argv[1], "pydirect") == 0;
+    int py_master = strcmp(argv[1], "pymaster") == 0;
+    int py_sha256 = strcmp(argv[1], "pysha256") == 0;
+    int py_randbytes = strcmp(argv[1], "pyrandbytes") == 0;
+    int py_randint = strcmp(argv[1], "pyrandint") == 0;
+    int py_random = strcmp(argv[1], "pyrandom") == 0;
+    int py_any = py_direct || py_master || py_sha256 || py_randbytes || py_randint || py_random;
     int is39 = strcmp(argv[1], "bip39") == 0 ||
                ((is_lcg || is_glibc || is_java || is_php || is_mtlow) &&
                 !(lcg_direct || glibc_direct || java_direct || php_direct || mtlow_direct));
@@ -700,6 +760,28 @@ int main(int argc, char **argv) {
                 SHA256((const unsigned char*)sbuf, sl, h);
                 if (is_shatd || is_shathd) { unsigned char h2[32]; SHA256(h, 32, h2); memcpy(h, h2, 32); }
                 check_priv(ctx, s, is_shathd ? "shathd" : is_shath ? "shath" : is_shatd ? "shatd" : "shat", h);
+                done++;
+                continue;
+            }
+            if (py_any) {
+                unsigned char h[32];
+                if (py_randbytes) py_bytes_randbytes(s, ent, 32);
+                else if (py_randint) py_bytes_randint(s, ent, 32);
+                else if (py_random) py_bytes_random(s, ent, 32);
+                else py_bytes_words(s, ent, 32);
+                if (py_master) {
+                    unsigned char I[64];
+                    hmac512((const unsigned char*)"Bitcoin seed", 12, ent, 32, I);
+                    check_priv(ctx, s, "pymaster", I);
+                } else if (py_sha256) {
+                    SHA256(ent, 32, h);
+                    check_priv(ctx, s, "pysha256", h);
+                } else {
+                    const char *tag = py_randbytes ? "pyrandbytes" :
+                                      py_randint ? "pyrandint" :
+                                      py_random ? "pyrandom" : "pydirect";
+                    check_priv(ctx, s, tag, ent);
+                }
                 done++;
                 continue;
             }
