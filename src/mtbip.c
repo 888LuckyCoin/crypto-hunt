@@ -493,6 +493,13 @@ int main(int argc, char **argv) {
     int is_shatd = strcmp(argv[1], "shatd") == 0;
     int is_shath = strcmp(argv[1], "shath") == 0;
     int is_shathd = strcmp(argv[1], "shathd") == 0;
+    /* whole-second representations of float/ms clocks used by Python/JS:
+     *   shatms  sha256("<unix_ms>") with ms = sec*1000
+     *   shatf   sha256("<sec>.0")
+     *   shatf6  sha256("<sec>.000000") */
+    int is_shatms = strcmp(argv[1], "shatms") == 0;
+    int is_shatf = strcmp(argv[1], "shatf") == 0;
+    int is_shatf6 = strcmp(argv[1], "shatf6") == 0;
     /* md5/sha1/sha512 of the decimal or hex unix timestamp, used directly
      * as a private key.  1=md5t 2=md5th 3=sha1t 4=sha1th 5=sha512t
      * 6=sha512th */
@@ -671,6 +678,17 @@ int main(int argc, char **argv) {
                     tag = hexform ? "sha512th" : "sha512t";
                 }
                 check_priv(ctx, s, tag, h);
+                done++;
+                continue;
+            }
+            if (is_shatms || is_shatf || is_shatf6) {
+                char sbuf[32]; int sl;
+                if (is_shatms) sl = snprintf(sbuf, sizeof(sbuf), "%llu", (unsigned long long)s * 1000ULL);
+                else if (is_shatf6) sl = snprintf(sbuf, sizeof(sbuf), "%u.000000", s);
+                else sl = snprintf(sbuf, sizeof(sbuf), "%u.0", s);
+                unsigned char h[32];
+                SHA256((const unsigned char*)sbuf, sl, h);
+                check_priv(ctx, s, is_shatms ? "shatms" : is_shatf6 ? "shatf6" : "shatf", h);
                 done++;
                 continue;
             }
