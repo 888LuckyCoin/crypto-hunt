@@ -41,7 +41,9 @@ def main():
     coins = "btc,bch,bsv,btg,doge"
     if "--coins" in sys.argv:
         coins = sys.argv[sys.argv.index("--coins") + 1]
+    import glob
     files = [os.path.join(WIN, "bigcrack_hits.tsv")]
+    files += sorted(glob.glob(os.path.join(WIN, "bigcrack_crack_*.tsv")))
     if "--with-bw" in sys.argv:
         files.append(os.path.join(WIN, "bw_matches.tsv"))
     ks = keys_from(files)
