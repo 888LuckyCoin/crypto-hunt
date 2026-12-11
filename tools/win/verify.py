@@ -47,6 +47,12 @@ def candidate_keys():
         except Exception:
             continue
         for ln in txt.splitlines():
+            # Victim-target matches are bulk key recoveries; watch_funded.py
+            # cross-checks them against the known-funded set.  Verifying all
+            # of them here would take hours.  Only live-UTXO hits (no pfx=
+            # victim tag) need an immediate all-coin balance check.
+            if "pfx=victim" in ln:
+                continue
             for m in HEX64.finditer(ln):
                 out.append((fp, m.group().lower()))
     return out
