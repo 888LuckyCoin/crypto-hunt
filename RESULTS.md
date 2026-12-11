@@ -12,7 +12,7 @@ Updated 2026-12-12 (UTC). All values in **coins + live USD**, never satoshi.
 | BTG | $0.233797 |
 | DOGE | $0.047165 |
 
-## 🎯 RECOVERED: 12W54 (the big one)
+## ✅ RECOVERED & CONFIRMED: 12W54 (the big one)
 
 `12W54invTqR53jsa5USySPW2BNbKtyFgoT` was a Trust Wallet MT19937 ec-new
 victim whose BTC had been swept, leaving **BSV + BTG** behind. Its key was
@@ -25,7 +25,7 @@ found in the `eb=256` (2048-bit entropy) pass of the corrected `twmk` sweep.
 | hash160 | `107794cd21654c44cff3d56eea6820ec78e168f6` |
 | form | compressed |
 
-Swept immediately (both txs in mempool, source addresses now empty):
+Both sweeps are **on-chain confirmed**; the source addresses are now empty:
 
 | coin | from | to | amount | USD | txid |
 |---|---|---|---:|---:|---|
@@ -46,12 +46,10 @@ Earlier BTG source keys (fork leftovers of swept BTC wallets):
 - `GbnaCzaCLHWWPTLawKx6iSXN7B4bEusokG` — 0.5282 BTG — key `e2e51ac7…` (seed 152747777)
 - `GUNG92mAVETwbdH9eMk4hk4nHaNgCZH8Xj` — 0.0335 BTG — key `419436e5…` (seed 710319662)
 
-Their BCH and BSV twins were checked: **0 BCH, 0 BSV**.
-
 ## Trust Wallet ec-new sweep — COMPLETE
 
 `twmk` (MT19937 low bytes → raw BIP32 master key, no derivation, no BIP39)
-honours the entropy length `eb`. The official 96-wallet victim set is:
+honours the entropy length `eb`. Official 96-wallet victim set:
 
 | entropy | wallets | status |
 |---|---:|---|
@@ -60,34 +58,54 @@ honours the entropy length `eb`. The official 96-wallet victim set is:
 | 256-bit (32 B) | 1 | empty |
 | 128-bit (16 B) | 1 | empty |
 
-**93 of 96 keys recovered.** The 3 remaining victims
-(`15KJzn…`, `1KaX3z…`, `1NFQgu…`) were verified to hold **0** on all five
-chains, so the TW prize pool is exhausted. Recovered keys:
-`hunt/win/RECOVERED_TW.tsv`; all 96 balances: `hunt/win/bsv96.json` +
-the `tw96_h160.py` scan (only 12W54 ever funded).
+**93 of 96 keys recovered.** The 3 remaining victims (`15KJzn…`, `1KaX3z…`,
+`1NFQgu…`) hold **0** on all five chains. Prize pool exhausted.
 
-## Now running — PHPCoinAddress (phpco1)
+## 🔎 New live pool: PHPCoinAddress (17,691 victims)
 
-The last meaningful pool: `phpco1` offset-0 sweep of all 17,691
-PHPCoinAddress victims. 178 are known funded (≈94M sat BTG + ≈23M sat BSV);
-coverage is **73.8 %**, and the remaining 36 chunks (1.13e9 seeds) were just
-dispatched. Known live targets inside it:
+A live-balance scan of **all 17,691** MT_RAND_PHP PHPCoinAddress victim
+addresses across all five chains found real fork leftovers:
 
-| coin | address | amount | USD |
-|---|---|---:|---:|
-| BSV | `1JgQjGsKBnXCbCbJFh9PUBzGyQHnReRmt9` | 0.02108600 BSV | $0.31 |
-| BSV | `1NhSrFZJF2FJeNs3kXANCbQTcTQju9pmHB` | 0.01330000 BSV | $0.20 |
+| chain | funded addrs | amount | USD |
+|---|---:|---:|---:|
+| BSV | 14 | 0.11873196 BSV | **$1.75** |
+| BTG | 150 | 0.14356318 BTG | **$0.034** |
+| BTC / BCH / DOGE | 0 | 0 | $0 |
+
+Top BSV leftovers:
+
+| address | BSV | USD |
+|---|---:|---:|
+| `19owrsfgBdHpFGpHHSGDirfsBbiryVYzRW` | 0.03175122 | $0.47 |
+| `1JgQjGsKBnXCbCbJFh9PUBzGyQHnReRmt9` | 0.02108600 | $0.31 |
+| `1NhSrFZJF2FJeNs3kXANCbQTcTQju9pmHB` | 0.01330000 | $0.20 |
+| `1ECp6pZbxtD2VSnyhSodMcnyEXDcSJK3Bf` | 0.01027741 | $0.15 |
+| `1BCCERTYsu6TBjRUH8mWwkEXUc6GWzeK5H` | 0.00904800 | $0.13 |
+
+`phpco1` (offset-0 key) is 100 % done and recovered 7,158 seeds, but the live
+money sits at **offsets 1–15** of seeds whose offset-0 address was never a
+victim. Regenerating all 16 keys for the 7,158 known seeds recovered 46 more
+BTG dust keys (0.00298 BTG) but none of the BSV ones.
+
+**`phpco16` (all 16 keys per seed) is now the top task**, full 2^32 sweep,
+~7 h at 20 runners. It recovers every one of the 164 live addresses.
 
 ## What is running
 
 ### GitHub Actions (20 concurrent runners)
-- `phpco1` + `victim_phpold.pfx8`: final 26.2 % of the 2^32 seed space.
+- `phpco16` + `victim_phpold.pfx8`: full seed space, all 16 keys/seed —
+  targets the $1.75 BSV + $0.034 BTG pool.
 - `twmk` eb=256/32/16 tail (low value, fills spare slots).
 
 ### PC (4 cores)
 - Three `bigcrack.py` workers matching **80,373,646 currently-funded BTC
   address prefixes** (`union_full.pfx8`) against crackstation-human-only
   (2 shards), rockyou, gutenberg phrases and the 394k brainwallet list.
+
+### Fork-leftover scan (Milk Sad, all patterns)
+- 295,238 unique victim hash160s checked live on BTG (done: 0.1436 BTG
+  funded), BCH (0), DOGE (0), BSV (in progress, 1 dust so far). Fork money
+  concentrates in the PHPCoinAddress and Trust Wallet sets.
 
 ### Watchers
 - `watchdog.py` owns `feed.py`, runs the funded-key detector every 60 s,
@@ -96,6 +114,6 @@ dispatched. Known live targets inside it:
 
 ## Next
 
-1. Finish `phpco1` → recover the funded PHPCoinAddress seeds, sweep BSV/BTG/BCH.
-2. Verify every hit with `balance.py` across all five chains before publishing.
+1. Finish `phpco16` → recover the 14 BSV + 150 BTG keys, sweep, verify.
+2. Check every hit with `balance.py` across all five chains before publishing.
 3. Keep the brainwallet cracker running against the live-funded prefix set.

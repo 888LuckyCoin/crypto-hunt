@@ -48,6 +48,13 @@ TASKS = [
     # 7770a18e...) and swept: 0.11735017 BSV + 0.23525900 BTG.  The three
     # remaining TW victims (15KJzn, 1KaX3z, 1NFQgu) are verified empty on
     # all five chains, so twmk is now low value and phpco1 leads.
+    # phpco1 (offset 0) is 100 % and found 7,158 seeds, but the LIVE money
+    # sits at offsets 1-15 of seeds whose offset-0 address was never a
+    # victim.  A live-balance scan of all 17,691 PHPCoinAddress victims
+    # found 14 funded BSV (0.1187 BSV ≈ $1.75) + 150 funded BTG (0.1436
+    # BTG ≈ $0.034) — bigger than 12W54.  phpco16 (all 16 keys per seed)
+    # recovers every one of them.
+    ("phpco16", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
     ("phpco1", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
     ("twmk", "256", "victim_tw.pfx8", 0, FULL, 20_000_000),
     ("twmk", "32", "victim_tw.pfx8", 0, FULL, 20_000_000),
