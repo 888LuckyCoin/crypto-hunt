@@ -422,6 +422,41 @@ def ledger_summary(done):
 
 _last_fetch = 0.0
 _done_cache = None
+_active_cache = None
+_active_at = 0.0
+
+
+def active_pairs():
+    """(mode, start) of every scan run currently queued/in_progress.
+
+    Used to suppress re-dispatching a range that is already on GitHub but
+    whose pending-TTL has expired while it waits in the queue.  Without this
+    the feeder duplicates long-queued ranges and wastes runner slots.
+    """
+    global _active_cache, _active_at
+    now = time.time()
+    if _active_cache is not None and now - _active_at < 60:
+        return _active_cache
+    out = set()
+    try:
+        for p in range(1, 6):
+            d = api("/actions/runs?per_page=100&page=%d" % p)
+            for r in d.get("workflow_runs", []):
+                if not (r.get("path") or "").endswith("/" + WF):
+                    continue
+                if r.get("status") not in ("queued", "in_progress"):
+                    continue
+                nm = r.get("name") or ""
+                parts = nm.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    out.add((parts[0], int(parts[1])))
+            if len(d.get("workflow_runs", [])) < 100:
+                break
+    except Exception:
+        pass
+    _active_cache = out
+    _active_at = now
+    return out
 
 
 def main_once():
@@ -437,11 +472,25 @@ def main_once():
     done = _done_cache
     n = outstanding()
     log("outstanding=%d | %s" % (n, ledger_summary(done)))
+    # Priority: while the phpco16 live-money sweep is unfinished, reserve all
+    # runner slots for it (its 14 BSV victims are the only non-dust prize).
+    php16 = [t for t in TASKS if t[0] == "phpco16"]
+    ptasks = TASKS
+    if php16:
+        m, eb, pfx, lo, hi, ch = php16[0]
+        cov = 0
+        for a, b in done.get((m, int(eb), pfx), []):
+            cov += max(0, min(b, hi) - max(a, lo))
+        if hi > lo and cov / (hi - lo) < 0.999:
+            ptasks = php16[:1]
+    act = active_pairs()
     while n < MAXQ:
         job = None
-        for task in TASKS:
+        for task in ptasks:
             mode, eb, pfx, lo, hi, chunk = task
             for a, b in gaps(task, done):
+                if (mode, a) in act:
+                    continue
                 key = "%s|%s|%s|%d" % (mode, eb, pfx, a)
                 if key in s["pending"]:
                     continue
