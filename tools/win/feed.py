@@ -82,11 +82,8 @@ TASKS = [
     # Raw key = MT bytes (bx ec-new / ec-to-wif), and HMAC master form.
     ("direct", "32", "", 0, FULL, 5_000_000),
     ("masterkey", "32", "", 0, FULL, 5_000_000),
-    # Trust Wallet LSB consumption (CVE-2023-31290): 12/18/24 words.
-    ("mtlow16", "16", "victim_tw.pfx8", 0, FULL, 5_000_000),
-    ("mtlow24", "24", "victim_tw.pfx8", 0, FULL, 5_000_000),
-    ("mtlow32", "32", "victim_tw.pfx8", 0, FULL, 5_000_000),
-    ("mtlow_direct", "32", "victim_tw.pfx8", 0, FULL, 5_000_000),
+    # Trust Wallet LSB consumption (CVE-2023-31290) is covered by twmk above;
+    # the old mtlow_* variants were cancelled (they clogged the runner queue).
     # PHP mt_rand / MT_RAND_PHP wallet generators.
     ("php16", "16", "", WIN_LO, WIN_HI, 5_000_000),
     ("php32", "32", "", WIN_LO, WIN_HI, 5_000_000),
