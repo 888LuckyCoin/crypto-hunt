@@ -422,6 +422,12 @@ int main(int argc, char **argv) {
     int java_direct = is_java && strstr(argv[1], "direct") != NULL;
     int is39 = strcmp(argv[1], "bip39") == 0 ||
                ((is_lcg || is_glibc || is_java) && !(lcg_direct || glibc_direct || java_direct));
+    /* sha256(<decimal timestamp>) style brainwallets: "shat", "shatd",
+     * "shath" (hex form), "shathd" (double sha256 of hex form). */
+    int is_shat = strcmp(argv[1], "shat") == 0;
+    int is_shatd = strcmp(argv[1], "shatd") == 0;
+    int is_shath = strcmp(argv[1], "shath") == 0;
+    int is_shathd = strcmp(argv[1], "shathd") == 0;
     int is_simple = is_direct || is_mk || lcg_direct || glibc_direct || java_direct;
     uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
     uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
@@ -504,6 +510,17 @@ int main(int argc, char **argv) {
 #ifdef _OPENMP
                 #pragma omp atomic
 #endif
+                done++;
+                continue;
+            }
+            if (is_shat || is_shatd || is_shath || is_shathd) {
+                char sbuf[24]; int sl;
+                if (is_shath || is_shathd) sl = snprintf(sbuf, sizeof(sbuf), "%x", s);
+                else sl = snprintf(sbuf, sizeof(sbuf), "%u", s);
+                unsigned char h[32];
+                SHA256((const unsigned char*)sbuf, sl, h);
+                if (is_shatd || is_shathd) { unsigned char h2[32]; SHA256(h, 32, h2); memcpy(h, h2, 32); }
+                check_priv(ctx, s, is_shathd ? "shathd" : is_shath ? "shath" : is_shatd ? "shatd" : "shat", h);
                 done++;
                 continue;
             }
