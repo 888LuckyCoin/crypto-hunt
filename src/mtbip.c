@@ -652,6 +652,10 @@ int main(int argc, char **argv) {
     /* phpco / phpcon: PHPCoinAddress key at several 32-byte stream offsets. */
     int is_phpco = strncmp(argv[1], "phpco", 5) == 0;
     int phpco_new = is_phpco && argv[1][5] == 'n';
+    /* phpall / phpalln: every byte offset 0..511 of the PHPCoinAddress
+     * stream (covers interleaved mt_rand calls between generated keys). */
+    int is_phpall = strncmp(argv[1], "phpall", 6) == 0;
+    int phpall_new = is_phpall && argv[1][6] == 'n';
     int mt_off = 0;
     { const char *e = getenv("MT_OFF"); if (e && *e) mt_off = atoi(e); }
     if (mt_off < 0) mt_off = 0;
@@ -933,6 +937,20 @@ int main(int argc, char **argv) {
                         kk[j] = php_map_byte(s1[base + j], j == 0, !phpco_new);
                     char tag[32];
                     snprintf(tag, sizeof(tag), "%s%d", phpco_new ? "phpcon" : "phpco", k);
+                    check_priv(ctx, s, tag, kk);
+                }
+                done++;
+                continue;
+            }
+            if (is_phpall) {
+                uint32_t s1[544];
+                php_s1_stream(s, s1, 544, !phpall_new);
+                for (int off = 0; off < 512; off++) {
+                    unsigned char kk[32];
+                    for (int j = 0; j < 32; j++)
+                        kk[j] = php_map_byte(s1[off + j], j == 0, !phpall_new);
+                    char tag[40];
+                    snprintf(tag, sizeof(tag), "%s%d", phpall_new ? "phpalln" : "phpall", off);
                     check_priv(ctx, s, tag, kk);
                 }
                 done++;
