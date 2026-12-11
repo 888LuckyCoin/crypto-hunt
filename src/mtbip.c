@@ -331,15 +331,55 @@ static void check_node(secp256k1_context *ctx, uint32_t seed, const char *path, 
     }
 }
 
-static const uint32_t PATHS[3][5] = {
-    {44, 0, 0, 0, 0},
-    {49, 0, 0, 0, 0},
-    {84, 0, 0, 0, 0},
-};
-static const char *PATH_NAMES[3] = {"m/44'/0'/0'/0/0", "m/49'/0'/0'/0/0", "m/84'/0'/0'/0/0"};
-static const int PATH_HARD[3][5] = {
-    {1,1,1,0,0}, {1,1,1,0,0}, {1,1,1,0,0}
-};
+#define MAX_PATHS 16
+static uint32_t PATHS[MAX_PATHS][5];
+static const char *PATH_NAMES[MAX_PATHS];
+static int PATH_HARD[MAX_PATHS][5];
+static int NPATHS = 0;
+static char PATH_NAMEBUF[MAX_PATHS][48];
+
+/* BIP44 coin types for the five target chains.  A key's hash160 is the
+ * same on every chain, but a wallet derives it at m/44'/coin'/0'/0/0, so
+ * a DOGE/BCH/BSV/BTG wallet needs its own coin-type path.  The BTC-only
+ * set is kept as default so already-dispatched LCG chunks stay comparable;
+ * pass an "all" suffix in the mode (e.g. lcg16807A16all) for the union. */
+static void init_paths(int allcoin, int only44) {
+    static const int ct44[] = {0, 3, 145, 236, 156};
+    static const int ctseg[] = {0, 156};
+    NPATHS = 0;
+    if (!allcoin) {
+        const int ps[3] = {44, 49, 84};
+        for (int i = 0; i < 3; i++) {
+            PATHS[NPATHS][0] = ps[i]; PATHS[NPATHS][1] = 0; PATHS[NPATHS][2] = 0;
+            PATHS[NPATHS][3] = 0; PATHS[NPATHS][4] = 0;
+            for (int d = 0; d < 5; d++) PATH_HARD[NPATHS][d] = (d < 3);
+            snprintf(PATH_NAMEBUF[NPATHS], 48, "m/%d'/0'/0'/0/0", ps[i]);
+            PATH_NAMES[NPATHS] = PATH_NAMEBUF[NPATHS];
+            NPATHS++;
+        }
+        return;
+    }
+    for (unsigned i = 0; i < sizeof(ct44)/sizeof(ct44[0]); i++) {
+        PATHS[NPATHS][0] = 44; PATHS[NPATHS][1] = ct44[i]; PATHS[NPATHS][2] = 0;
+        PATHS[NPATHS][3] = 0; PATHS[NPATHS][4] = 0;
+        for (int d = 0; d < 5; d++) PATH_HARD[NPATHS][d] = (d < 3);
+        snprintf(PATH_NAMEBUF[NPATHS], 48, "m/44'/%d'/0'/0/0", ct44[i]);
+        PATH_NAMES[NPATHS] = PATH_NAMEBUF[NPATHS];
+        NPATHS++;
+    }
+    if (only44) return;
+    for (int pi = 0; pi < 2; pi++) {
+        int purpose = pi ? 84 : 49;
+        for (unsigned i = 0; i < sizeof(ctseg)/sizeof(ctseg[0]); i++) {
+            PATHS[NPATHS][0] = purpose; PATHS[NPATHS][1] = ctseg[i]; PATHS[NPATHS][2] = 0;
+            PATHS[NPATHS][3] = 0; PATHS[NPATHS][4] = 0;
+            for (int d = 0; d < 5; d++) PATH_HARD[NPATHS][d] = (d < 3);
+            snprintf(PATH_NAMEBUF[NPATHS], 48, "m/%d'/%d'/0'/0/0", purpose, ctseg[i]);
+            PATH_NAMES[NPATHS] = PATH_NAMEBUF[NPATHS];
+            NPATHS++;
+        }
+    }
+}
 
 static int entropy_to_mnemonic(const unsigned char *ent, int eb, char *out, size_t outsz) {
     int ebits = eb * 8, cs = ebits / 32, total = ebits + cs, nw = total / 11;
@@ -386,6 +426,9 @@ int main(int argc, char **argv) {
     uint64_t start = is_words ? 0 : strtoull(argv[2], 0, 0);
     uint64_t count = is_words ? 0 : strtoull(argv[3], 0, 0);
     int eb = (argc > 4) ? atoi(argv[4]) : 32;
+    int allcoin = strstr(argv[1], "all") != NULL;
+    int only44 = strstr(argv[1], "all44") != NULL;
+    init_paths(allcoin, only44);
 
     g_bloom = calloc(BLOOM_BITS / 8, 1);
     if (!g_bloom) { perror("calloc"); return 1; }
@@ -493,7 +536,7 @@ int main(int argc, char **argv) {
                 }
                 node_t master, cur;
                 bip32_master(seed, is39 ? 64 : 32, &master);
-                for (int p = 0; p < 3; p++) {
+                for (int p = 0; p < NPATHS; p++) {
                     cur = master; int ok = 1;
                     for (int d = 0; d < 5 && ok; d++) {
                         uint32_t idx = PATHS[p][d] | (PATH_HARD[p][d] ? 0x80000000u : 0);
