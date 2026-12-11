@@ -21,8 +21,8 @@ RUNS = os.path.join(BASE, "runs.log")
 SEEN = os.path.join(BASE, "seen_win.txt")
 GHDIR = os.path.join(BASE, "ghlogs")
 MATCHES = os.path.join(BASE, "matches.txt")
-MAXQ = 20
-PENDING_TTL = 20 * 60
+MAXQ = 150
+PENDING_TTL = 75 * 60
 
 FULL = 4_294_967_296
 WIN_LO, WIN_HI = 1_200_000_000, 1_800_000_000
@@ -37,14 +37,21 @@ TASKS = [
     # Fast pass: the first generated key (offset 0) is the funded one for
     # ~all seeds (the 1.67 addresses/seed ratio is compressed+uncompressed
     # of a single key), so a 1-key pass is 4x cheaper than phpco4.
-    # Highest value per unit of compute: the minstd/direct set is only a
-    # handful of hash160s but holds the two largest BTG balances (52.82M and
-    # 3.35M sat).  A full 2^32 sweep of the LCG48271-A stream is ~134 jobs.
-    ("lcg48271A_direct", "32", "victim_minstd.pfx8", 0, FULL, 32_000_000),
+    # Highest known unclaimed value: phpco1 offset 0 targets all 17,691
+    # PHPCoinAddress victims, of which 178 are known funded (94M sat BTG +
+    # 23M sat BSV).  A full 2^32 sweep is ~134 jobs; 41% is already done.
     # Trust Wallet MT19937 -> BIP32 master key (no derivation).  Holds the
     # 12W54 key: 23.55M sat BTG + 11.74M sat BSV on the same hash160.
-    ("twmk", "32", "victim_tw.pfx8", 0, FULL, 32_000_000),
+    # 92/96 known ec-new victims are 192-bit entropy, i.e. a 24-byte BIP32
+    # seed, so eb=24 is the high-probability pass; 16/32/256 follow.
+    ("twmk", "24", "victim_tw.pfx8", 0, FULL, 20_000_000),
     ("phpco1", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("twmk", "32", "victim_tw.pfx8", 0, FULL, 20_000_000),
+    ("twmk", "16", "victim_tw.pfx8", 0, FULL, 20_000_000),
+    ("twmk", "256", "victim_tw.pfx8", 0, FULL, 20_000_000),
+    # minstd/direct: its two known targets (52.82M and 3.35M sat BTG) are
+    # already recovered and swept, so it now only hunts unknown victims.
+    ("lcg48271A_direct", "32", "victim_minstd.pfx8", 0, FULL, 32_000_000),
     ("phpcon1", "32", "victim_phpnew.pfx8", 0, FULL, 32_000_000),
     # Then cover offsets 1-3 in case some wallet used a later key.
     ("phpco4", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
@@ -214,6 +221,12 @@ def _add(out, txt):
         mode, s, c = m.group(1), int(m.group(2)), int(m.group(3))
         eb = int(m.group(4) or 0)
         pfx = m.group(5) or ""
+        # NOTE: scan.yml redirects mtlow* flood runs to twmk/victim_tw eb=24,
+        # but the ledger line is echoed before the redirect and the pre-fix
+        # flood used the wrong derivation (32-byte).  Do NOT credit those
+        # runs to twmk: the local feeder does a clean full 0..2^32 twmk/24
+        # sweep instead, while the remote flood happens to cover the top of
+        # the same space.  Their union is the whole seed space.
         out.setdefault((mode, eb, pfx), []).append((s, s + c))
 
 

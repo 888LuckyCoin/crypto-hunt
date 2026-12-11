@@ -14,11 +14,13 @@ WIN = os.path.join(ROOT, "hunt", "win")
 PY = sys.executable
 FEED = os.path.join(ROOT, "tools", "win", "feed.py")
 WATCH = os.path.join(ROOT, "tools", "win", "watch_funded.py")
+TWWATCH = os.path.join(ROOT, "tools", "win", "tw_watch.py")
 STATUS = os.path.join(ROOT, "tools", "win", "status.py")
 PUBLISH = os.path.join(ROOT, "tools", "win", "publish.py")
 AGGREGATE = os.path.join(ROOT, "tools", "win", "aggregate.py")
 SWEEPALL = os.path.join(ROOT, "tools", "win", "sweep_all.py")
 SWEEPHITS = os.path.join(ROOT, "tools", "win", "sweep_hits.py")
+SWEEPTARGETS = os.path.join(ROOT, "tools", "win", "sweep_targets.py")
 LOG = os.path.join(WIN, "supervisor.log")
 
 CREATE_NO_WINDOW = 0x08000000
@@ -53,10 +55,15 @@ def main():
             subprocess.run([PY, WATCH], cwd=ROOT, timeout=900,
                            stdout=open(os.path.join(WIN, "watch_funded.out"), "ab"),
                            stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
+            # Instant sweep of the known live 12W54 key the moment it is found.
+            subprocess.run([PY, TWWATCH], cwd=ROOT, timeout=1800,
+                           stdout=open(os.path.join(WIN, "tw_watch.out"), "ab"),
+                           stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
             if tick % 10 == 0:
                 for script, name in ((AGGREGATE, "aggregate.log"),
                                      (SWEEPALL, "sweep_all.log"),
                                      (SWEEPHITS, "sweep_hits.log"),
+                                     (SWEEPTARGETS, "sweep_targets.log"),
                                      (STATUS, "status.log"), (PUBLISH, "publish.log")):
                     subprocess.run([PY, script], cwd=ROOT, timeout=900,
                                    stdout=open(os.path.join(WIN, name), "ab"),

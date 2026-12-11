@@ -137,37 +137,49 @@ def electrum_utxos(coin, addr):
     return []
 
 
-def woc_utxos(addr):
+def woc_utxos(addr, tries=6):
     u = "%s/address/%s/unspent" % (WOC, addr)
-    req = urllib.request.Request(u, headers={"User-Agent": "crypto-hunt"})
-    d = json.load(urllib.request.urlopen(req, timeout=60))
-    return [{"txid": x["tx_hash"], "vout": int(x["tx_pos"]), "value": int(x["value"])} for x in d]
+    last = None
+    for t in range(tries):
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "crypto-hunt"})
+            d = json.load(urllib.request.urlopen(req, timeout=60))
+            return [{"txid": x["tx_hash"], "vout": int(x["tx_pos"]), "value": int(x["value"])} for x in d]
+        except Exception as e:
+            last = e
+            time.sleep(2 + 2 * t)
+    raise last
 
 
 def get_utxos(coin, addr):
     if coin == "bsv":
-        try:
-            return woc_utxos(addr)
-        except Exception as e:
-            print("  woc utxo err %s: %s" % (addr, e), file=sys.stderr)
-            return []
+        # Do NOT swallow the error: an empty list on a rate-limited request
+        # would look like "no money" and skip a real sweep.
+        return woc_utxos(addr)
     return electrum_utxos(coin, addr)
 
 
 def broadcast(coin, rawhex):
     if coin == "bsv":
-        req = urllib.request.Request(WOC + "/tx/raw", method="POST",
-                                     data=json.dumps({"txhex": rawhex}).encode(),
-                                     headers={"Content-Type": "application/json", "User-Agent": "crypto-hunt"})
-        try:
-            return urllib.request.urlopen(req, timeout=90).read().decode().strip().strip('"')
-        except Exception as e:
-            body = ""
+        last = None
+        for t in range(5):
+            req = urllib.request.Request(WOC + "/tx/raw", method="POST",
+                                         data=json.dumps({"txhex": rawhex}).encode(),
+                                         headers={"Content-Type": "application/json", "User-Agent": "crypto-hunt"})
             try:
-                body = e.read().decode()[:300]
-            except Exception:
-                pass
-            return "ERR %s %s" % (e, body)
+                return urllib.request.urlopen(req, timeout=90).read().decode().strip().strip('"')
+            except Exception as e:
+                body = ""
+                try:
+                    body = e.read().decode()[:300]
+                except Exception:
+                    pass
+                last = "ERR %s %s" % (e, body)
+                # "already in mempool"/"txn-already-known" is success.
+                if "already" in body.lower() or "txn-already" in body.lower():
+                    return rawhex
+                time.sleep(3 + 3 * t)
+        return last
     last = None
     for host, port in ELECTRUM[coin]:
         try:
