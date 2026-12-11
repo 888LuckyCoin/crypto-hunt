@@ -20,6 +20,8 @@ PATTERNS = {
     "bx": "MT19937__bx_pattern",
     "minstd": "LCG48271_MINSTD_RAND__trezor_crypto_A_pattern",
     "minstd0": "LCG16807_MINSTD_RAND0__trezor_crypto_A_pattern",
+    "bw1": "brainwallet\\direct_sha256_1_iteration",
+    "bw2": "brainwallet\\direct_sha256_2_iterations",
 }
 
 

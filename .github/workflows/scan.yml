@@ -96,10 +96,17 @@ jobs:
           else
             TPFX="$PWD/targets/union_full.pfx8.bin"; TTAP="$PWD/targets/union_full.tap.bin"
           fi
-          UNION_PFX="$TPFX" \
-            UNION_TAP="$TTAP" OMP_NUM_THREADS=4 \
-            timeout 20400 ./mtbip "$MODE" "$START" "$COUNT" "$EB" 2> >(tail -n 20 >&2) \
-            | tee matches.txt
+          if [ "$MODE" = "words" ] || [ "$MODE" = "wordsd" ]; then
+            # Dictionary brainwallets: privkey = sha256(word) (wordsd: twice).
+            UNION_PFX="$TPFX" UNION_TAP="$TTAP" OMP_NUM_THREADS=4 \
+              timeout 20400 ./mtbip "$MODE" 0 0 "$EB" < targets/words.txt \
+              2> >(tail -n 20 >&2) | tee matches.txt
+          else
+            UNION_PFX="$TPFX" \
+              UNION_TAP="$TTAP" OMP_NUM_THREADS=4 \
+              timeout 20400 ./mtbip "$MODE" "$START" "$COUNT" "$EB" 2> >(tail -n 20 >&2) \
+              | tee matches.txt
+          fi
           rc=${PIPESTATUS[0]}
           date -u +"end %F %T UTC"
           echo "rc=$rc"

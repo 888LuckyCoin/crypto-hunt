@@ -39,6 +39,19 @@ TASKS = [
     # of a single key).  phpco4 also covers offsets 1-3 cheaply.
     ("phpco4", "32", "victim_phpold.pfx8", 0, FULL, 16_000_000),
     ("phpcon4", "32", "victim_phpnew.pfx8", 0, FULL, 16_000_000),
+    # --- brainwallets: dictionary and timestamp phrases hashed to a key.
+    # targets/words.txt is the curated 394k brainwallet list.  Scan both the
+    # live UTXO set (BTC/BCH/DOGE) and the published victim set (recovers
+    # keys whose BTC was swept but fork balances may remain).
+    ("words", "32", "", 0, 1, 1),
+    ("wordsd", "32", "", 0, 1, 1),
+    ("words", "32", "victim_bw1.pfx8", 0, 1, 1),
+    ("wordsd", "32", "victim_bw2.pfx8", 0, 1, 1),
+    ("shat", "32", "", WIN_LO, WIN_HI, 20_000_000),
+    ("shatd", "32", "", WIN_LO, WIN_HI, 20_000_000),
+    ("shath", "32", "", WIN_LO, WIN_HI, 20_000_000),
+    ("shatms", "32", "", WIN_LO, WIN_HI, 20_000_000),
+    ("shatf", "32", "", WIN_LO, WIN_HI, 20_000_000),
     # Thorough pass over all 16 keys (512 bytes) a seed emits.
     ("phpco16", "32", "victim_phpold.pfx8", 0, FULL, 2_000_000),
     ("phpcon16", "32", "victim_phpnew.pfx8", 0, FULL, 2_000_000),
