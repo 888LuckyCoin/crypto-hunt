@@ -44,11 +44,15 @@ TASKS = [
     # 12W54 key: 23.55M sat BTG + 11.74M sat BSV on the same hash160.
     # 92/96 known ec-new victims are 192-bit entropy, i.e. a 24-byte BIP32
     # seed, so eb=24 is the high-probability pass; 16/32/256 follow.
-    ("twmk", "24", "victim_tw.pfx8", 0, FULL, 20_000_000),
+    # 12W54 WAS FOUND in the eb=256 pass (seed 260757357, key
+    # 7770a18e...) and swept: 0.11735017 BSV + 0.23525900 BTG.  The three
+    # remaining TW victims (15KJzn, 1KaX3z, 1NFQgu) are verified empty on
+    # all five chains, so twmk is now low value and phpco1 leads.
     ("phpco1", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("twmk", "256", "victim_tw.pfx8", 0, FULL, 20_000_000),
     ("twmk", "32", "victim_tw.pfx8", 0, FULL, 20_000_000),
     ("twmk", "16", "victim_tw.pfx8", 0, FULL, 20_000_000),
-    ("twmk", "256", "victim_tw.pfx8", 0, FULL, 20_000_000),
+    ("twmk", "24", "victim_tw.pfx8", 0, FULL, 20_000_000),
     # minstd/direct: its two known targets (52.82M and 3.35M sat BTG) are
     # already recovered and swept, so it now only hunts unknown victims.
     ("lcg48271A_direct", "32", "victim_minstd.pfx8", 0, FULL, 32_000_000),
@@ -404,7 +408,7 @@ def ledger_summary(done):
         for a, b in iv:
             cov += max(0, min(b, hi) - max(a, lo))
         pct = 100.0 * cov / (hi - lo) if hi > lo else 100.0
-        label = mode + ("/eb" + eb if mode.startswith("bip39") else "")
+        label = mode + ("/eb" + eb if (mode.startswith("bip39") or mode.startswith("twmk")) else "")
         parts.append("%s%s=%.1f%%" % (label, ("/" + pfx) if pfx else "", min(pct, 100.0)))
     return " ".join(parts)
 

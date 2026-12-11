@@ -32,6 +32,7 @@ ELECTRUM = {
     "doge": [("doge.aftrek.org", 50002), ("electrum.dogechain.info", 50002)],
 }
 WOC = "https://api.whatsonchain.com/v1/bsv/main"
+BITAILS = "https://api.bitails.io"
 
 DEFAULTS = {
     # fee sat/vB, dust skip (sat), sighash
@@ -151,17 +152,83 @@ def woc_utxos(addr, tries=6):
     raise last
 
 
+def bitails_utxos(addr, tries=4):
+    """Bitails is far more reliable than WOC for BSV (no 429 storm)."""
+    u = "%s/address/%s/unspent" % (BITAILS, addr)
+    last = None
+    for t in range(tries):
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "crypto-hunt",
+                                                      "Accept": "application/json"})
+            d = json.load(urllib.request.urlopen(req, timeout=60))
+            return [{"txid": x["txid"], "vout": int(x["vout"]),
+                     "value": int(x.get("satoshis", x.get("value", 0)))}
+                    for x in d.get("unspent", [])]
+        except Exception as e:
+            last = e
+            time.sleep(1 + t)
+    raise last
+
+
 def get_utxos(coin, addr):
     if coin == "bsv":
         # Do NOT swallow the error: an empty list on a rate-limited request
-        # would look like "no money" and skip a real sweep.
+        # would look like "no money" and skip a real sweep.  Bitails also
+        # runs in pruned mode and returns [] for old addresses, so an empty
+        # result must fall through to WhatsOnChain too.
+        try:
+            u = bitails_utxos(addr)
+            if u:
+                return u
+        except Exception:
+            pass
         return woc_utxos(addr)
     return electrum_utxos(coin, addr)
 
 
+def bitails_broadcast(rawhex, tries=3):
+    """Bitails accepts {"raw": hex}; WOC 429s constantly."""
+    u = BITAILS + "/tx/broadcast"
+    last = None
+    for t in range(tries):
+        req = urllib.request.Request(
+            u, method="POST", data=json.dumps({"raw": rawhex}).encode(),
+            headers={"Content-Type": "application/json", "User-Agent": "crypto-hunt",
+                     "Accept": "application/json"})
+        try:
+            d = urllib.request.urlopen(req, timeout=90).read().decode()
+            j = json.loads(d)
+            if isinstance(j, str):
+                return j
+            for k in ("txid", "txHash", "hash"):
+                if isinstance(j, dict) and j.get(k):
+                    return j[k]
+            err = (j.get("error") or {}).get("message", "") if isinstance(j, dict) else ""
+            if "already" in d.lower() or "duplicate" in d.lower():
+                return rawhex
+            last = "ERR %s" % d[:300]
+            if err and "already" in err.lower():
+                return rawhex
+        except Exception as e:
+            body = ""
+            try:
+                body = e.read().decode()[:300]
+            except Exception:
+                pass
+            if "already" in body.lower() or "duplicate" in body.lower():
+                return rawhex
+            last = "ERR %s %s" % (e, body)
+        time.sleep(1 + t)
+    return last
+
+
 def broadcast(coin, rawhex):
     if coin == "bsv":
-        last = None
+        # Try Bitails first (reliable), then WOC as a fallback.
+        r = bitails_broadcast(rawhex)
+        if r and not str(r).startswith("ERR"):
+            return r
+        last = r
         for t in range(5):
             req = urllib.request.Request(WOC + "/tx/raw", method="POST",
                                          data=json.dumps({"txhex": rawhex}).encode(),
