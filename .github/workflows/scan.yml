@@ -111,12 +111,16 @@ jobs:
               echo "phpco single-offset: MT_OFF=$MT_OFF"
               ;;
             mtlow*)
-              if [ -z "$PFX" ]; then
-                RUNMODE="twmk"
-                PFX="victim_tw.pfx8"
-                EB="24"
-                echo "redirect: $MODE/union_full -> twmk/victim_tw.pfx8 eb=24"
-              fi
+              # A remote feeder floods mtlow_* in 20M chunks.  twmk is already
+              # 93/96 done, so retarget those slots at the live-money phpco16
+              # sweep (all 16 keys/seed, offsets 0-15) using the same
+              # start/count.  Emit a corrected ledger line so the local
+              # feeder credits the real work and never re-dispatches it.
+              RUNMODE="phpco16"
+              PFX="victim_phpold.pfx8"
+              EB="32"
+              echo "redirect: $MODE -> phpco16/victim_phpold.pfx8 eb=32"
+              echo "mode=$RUNMODE start=$START count=$COUNT eb=$EB pfx=$PFX"
               ;;
           esac
           if [ -n "$PFX" ]; then

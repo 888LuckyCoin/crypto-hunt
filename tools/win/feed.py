@@ -21,7 +21,7 @@ RUNS = os.path.join(BASE, "runs.log")
 SEEN = os.path.join(BASE, "seen_win.txt")
 GHDIR = os.path.join(BASE, "ghlogs")
 MATCHES = os.path.join(BASE, "matches.txt")
-MAXQ = 150
+MAXQ = 300
 PENDING_TTL = 75 * 60
 
 FULL = 4_294_967_296
@@ -249,21 +249,25 @@ def outstanding():
 
 def _add(out, txt):
     for blk in re.split(r"### run ", txt)[1:] or [txt]:
-        m = re.search(r"mode=(\S+) start=(\d+) count=(\d+)(?: eb=(\d+))?(?: pfx=(\S*))?", blk)
-        if not m:
+        # scan.yml may echo a *corrected* ledger line after remapping a run
+        # (e.g. mtlow_* -> phpco16).  The LAST matching line is the truth.
+        ms = re.findall(
+            r"mode=(\S+) start=(\d+) count=(\d+)(?: eb=(\d+))?(?: pfx=(\S*))?", blk)
+        if not ms:
             continue
+        m = ms[-1]
         rc = re.search(r"rc=(\d+)", blk)
         if not rc or rc.group(1) != "0":
             continue
-        mode, s, c = m.group(1), int(m.group(2)), int(m.group(3))
-        eb = int(m.group(4) or 0)
-        pfx = m.group(5) or ""
-        # NOTE: scan.yml redirects mtlow* flood runs to twmk/victim_tw eb=24,
-        # but the ledger line is echoed before the redirect and the pre-fix
-        # flood used the wrong derivation (32-byte).  Do NOT credit those
-        # runs to twmk: the local feeder does a clean full 0..2^32 twmk/24
-        # sweep instead, while the remote flood happens to cover the top of
-        # the same space.  Their union is the whole seed space.
+        mode, s, c = m[0], int(m[1]), int(m[2])
+        eb = int(m[3] or 0)
+        pfx = m[4] or ""
+        # Legacy mtlow* runs (pre-remap) were redirected to twmk/victim_tw
+        # eb=24 but echoed the old mode first; newer runs echo a corrected
+        # phpco16 line that wins here.  Un-remapped mtlow* runs with a
+        # 32-byte ledger line are the pre-fix flood -> ignore for twmk.
+        if mode.startswith("mtlow") and eb == 32:
+            continue
         out.setdefault((mode, eb, pfx), []).append((s, s + c))
 
 
