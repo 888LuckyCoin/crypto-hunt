@@ -312,3 +312,27 @@ any funded key the instant its match appears.
    (offsets 16–127) for the residual.
 3. Check every hit with `balance.py` across all five chains before publishing.
 4. Keep the brainwallet cracker running against the live-funded prefix set.
+
+## Local GPU bridge: real weak key recovered (2026-12-12)
+
+The local `pc-gpu` scanner (`scan2.exe`, GTX-class, `duty_ms=180` ~ 80 % GPU)
+now feeds the same pipeline via `tools/win/local_hits.py` + automation
+`local-hit-verify` (every 15 min).  Its first `mt` (Milk Sad MT19937) hit was
+a **genuine** weak key, not a Bloom collision:
+
+| field | value |
+|---|---|
+| key | `1d64a06f5026553b7ce04e9aa16144388f116a7ced1eaff0266ea250537f6571` |
+| BTC | `1341545XP8GdCiL96osVr3NefXpHbjzoCs` |
+| received / spent | 0.00506638 / 0.00506638 BTC (10 txs, 2018-08-09 -> 2020-01-15) |
+| now | 0 on BTC / BCH / BSV / BTG / DOGE |
+
+The address was created 2018-08-09, i.e. **after** the BCH (2017-08) and BTG
+(2017-10) forks, so no fork coins could exist; BSV (2018-11) was also empty.
+Recorded in `hunt/win/local_recovered.jsonl`.  This validates the local sweep
+end-to-end: prefix match -> live all-coin check -> real address history.
+
+Local CPU workers are pinned to 3 of 4 logical cores (~75-80 %); the cloud
+side runs the full-period Randstorm sweep (`d0=100, d1=0`, 20 runners x
+2.15e8 keys).  Every generated key on both sides is tested against the full
+80,373,646-address funded set.
