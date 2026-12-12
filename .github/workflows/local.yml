@@ -1,0 +1,61 @@
+name: local
+
+# Runs on the self-hosted Windows runner registered on the hunt machine, so the
+# same GitHub API that drives the 20 cloud Randstorm runners can also drive the
+# local GPU (GTX-class) / CPU.  The local scanner tests the identical
+# 80,373,646-address funded set, so a local hit is a first-class hit.
+
+run-name: "local ${{ inputs.task }} ${{ inputs.mode }} ${{ inputs.start }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "verify (check local hits) | gpu (run scanner if idle)"
+        required: true
+        default: "verify"
+      mode:
+        description: "scan2 mode for task=gpu: mt | sha | hex | pw | dsha | mix | direct | seq"
+        required: false
+        default: "mt"
+      start:
+        description: "seed start for task=gpu"
+        required: false
+        default: "0"
+      count:
+        description: "seed count for task=gpu"
+        required: false
+        default: "33554432"
+
+jobs:
+  local:
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: run local task
+        shell: pwsh
+        env:
+          TASK: ${{ inputs.task }}
+          MODE: ${{ inputs.mode }}
+          START: ${{ inputs.start }}
+          COUNT: ${{ inputs.count }}
+        run: |
+          $py = 'C:\Users\Bitanon\AppData\Local\Programs\Python\Python313\python.exe'
+          $scan = 'C:\Users\Bitanon\Documents\Default Project\pc-gpu\build\scan2.exe'
+          $pfx  = 'C:\Users\Bitanon\Documents\Default Project\pc-gpu\build\union_bd.pfx8'
+          if ($env:TASK -eq 'verify') {
+            & $py -u 'C:\opt\crypto\tools\win\local_hits.py'
+            exit $LASTEXITCODE
+          }
+          $running = Get-CimInstance Win32_Process -Filter "Name='scan2.exe'"
+          if ($running) {
+            Write-Host "scan2 already running (pid $($running.ProcessId)); reporting progress"
+            Get-ChildItem 'C:\Users\Bitanon\Documents\Default Project\pc-gpu\campaign' -Recurse -Filter *.hits |
+              Where-Object { $_.Length -gt 0 } | ForEach-Object { Get-Content $_.FullName }
+            exit 0
+          }
+          $out = Join-Path $env:RUNNER_TEMP 'local.hits'
+          & $scan $pfx $out $env:MODE $env:START $env:COUNT - 64 49152 2 1 32 0x9E3779B97F4A7C15 180 0
+          if (Test-Path $out) { Get-Content $out }
