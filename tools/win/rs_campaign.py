@@ -37,9 +37,9 @@ NCHUNK = 20
 MAXKEYS = 2400000000        # keys per chunk that fit in the 5.6 h timeout
 
 # rsjs (single seed):  s \t rsjs[cu] \t key \t h160
-# rsjs2 (2-D sweep):   s \t t0 \t t1 \t rsjs2[cu] \t key \t h160
+# rsjs2 (2-D sweep):   s \t t0 \t t1 \t rsjs2[oNN][cu] \t key \t h160
 MATCH_RE = re.compile(
-    r"(\d{13})(?:\t(\d{13})\t(\d{13}))?\t(rsjs2?[cu])\t([0-9a-f]{64})\t([0-9a-f]{40})")
+    r"(\d{13})(?:\t(\d{13})\t(\d{13}))?\t(rsjs2?o?\d*[cu])\t([0-9a-f]{64})\t([0-9a-f]{40})")
 
 
 def log(msg):
@@ -105,6 +105,7 @@ def dispatch(start, count, stage):
         "rd1max": str(stage["d1"]) if stage["d1"] else "",
         "rt1rel": "1",
         "rskiprand": str(stage["sr"]), "rskipmath": str(stage["sm"]),
+        "rsoff": str(stage.get("off", 0)),
         "rwin": str(stage.get("win", 1))}}
     return api("/actions/workflows/scan.yml/dispatches", "POST", body)
 

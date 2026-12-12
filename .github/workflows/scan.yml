@@ -66,6 +66,10 @@ on:
         description: "1 = MSVC rand() (Windows), 0 = glibc random()"
         required: false
         default: "1"
+      rsoff:
+        description: "rsjs2: RC4 keystream offset (33*(key_index)); 0 = first key"
+        required: false
+        default: "0"
 
 jobs:
   scan:
@@ -137,6 +141,7 @@ jobs:
           RSKIPRAND: ${{ inputs.rskiprand }}
           RSKIPMATH: ${{ inputs.rskipmath }}
           RWIN: ${{ inputs.rwin }}
+          RSOFF: ${{ inputs.rsoff }}
         run: |
           set -o pipefail
           echo "mode=$MODE start=$START count=$COUNT eb=$EB pfx=$PFX"
@@ -150,6 +155,7 @@ jobs:
           if [ -n "$RSKIPRAND" ]; then export RS_SKIPRAND="$RSKIPRAND"; fi
           if [ -n "$RSKIPMATH" ]; then export RS_SKIPMATH="$RSKIPMATH"; fi
           if [ -n "$RWIN" ]; then export RS_WIN="$RWIN"; fi
+          if [ -n "$RSOFF" ]; then export RS_OFF="$RSOFF"; fi
           if [ -n "$RBASE" ]; then echo "rs base=$RBASE target=$RTARGET d0max=$RD0MAX d1max=$RD1MAX t1rel=$RT1REL skiprand=$RSKIPRAND skipmath=$RSKIPMATH win=$RWIN"; fi
           date -u +"start %F %T UTC"
           RUNMODE="$MODE"
