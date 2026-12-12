@@ -58,6 +58,16 @@ payout** (`1395034882 → 1395042082`), which contains the withdrawal pipeline
 against the full 80,373,646-prefix funded set, so any Randstorm victim in
 the window is caught, not only `1NUhcfv`.
 
+Stage `C0` (d1 = 0 over the **whole 6 h** before the payout, 20 chunks of
+1.08e9 keys) finished with **0 hits**, so the Δ=0 slice is ruled out.  A
+collection bug was found and fixed here: `t0`/`t1` are 32-bit (they wrap at
+2³² and print as 10 digits), but the parser required 13 digits, so *every*
+2-D-sweep hit would have been silently dropped.  With the fixed parser the
+two selftests reproduce their exact keys — `Z0` (run `48982441370`) gives
+`032950299e…` → `f118e94d…`, and `Z1` (run `48982595618`) gives
+`556f543f…` → `62543409…`.  Hit collection now also retries the GitHub log
+fetch and de-duplicates, so a match printed in the final seconds is kept.
+
 ### Multi-key sessions (RC4 stream offset) — validated
 
 `rng_state` is a module-global Arcfour and `rng_get_byte()` returns
