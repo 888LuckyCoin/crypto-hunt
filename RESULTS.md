@@ -58,6 +58,42 @@ payout** (`1395034882 → 1395042082`), which contains the withdrawal pipeline
 against the full 80,373,646-prefix funded set, so any Randstorm victim in
 the window is caught, not only `1NUhcfv`.
 
+### Multi-key sessions (RC4 stream offset) — validated
+
+`rng_state` is a module-global Arcfour and `rng_get_byte()` returns
+`rng_state.next()` directly (the pool is zeroed after KSA, not re-XORed).
+So every `new Bitcoin.ECKey()` in one page session consumes the **next 33
+keystream bytes**.  A four-key session was generated with node 0.11.6 + the
+real library (`jsbn_multi2.js`, `p=1797080359096`, `T0=1797080360285`,
+`d0=1189`, `T1=1797080360300`, `d1=15`):
+
+| key # | RC4 offset | address |
+|---:|---:|---|
+| 1 | 0 | `1E4FKa6EW5mQXA3F7fTU5zemVtDt4mFsc6` |
+| 2 | 33 | `19xv6M1x4SifxyTkFM12m9jYsZ9rWPGp6Z` |
+| 3 | 66 | `17k2rvdjG72aera8vckEEuupvAHvt114rW` |
+| 4 | 99 | `1HJnbXSp4StbziUm16NL9x39CSaiVRY62x` |
+
+All four reproduce exactly (`rsmodel` and the C `RS_OFF` path).  The scanner
+now takes `RS_OFF` and CI stage `Z1` checks offset 33; the campaign tests
+offsets 33/66/99 over the 30 min before the payout as hedges.
+
+### Two timing facts that bound the target
+
+- **`bitcoinjs.min.js` on blockchain.info switched to `crypto.getRandomValues`
+  before 2014-03-15.**  The 2012-06/2012-10 snapshots use pure
+  `Math.random`; the 2014-03-15 snapshot (the exact week of `1NUhcfv`) fills
+  the pool from `Int32Array(32)` via `getRandomValues` when available.  So a
+  2014 blockchain.info wallet is only weak on a browser without
+  `getRandomValues` (IE ≤10, Firefox ≤20, Chrome <11) — and only Chrome ≤30
+  (V8 ≤3.20) matches this V8 model.
+- **The key is periodic in absolute time with period 2³² ms ≈ 49.7 days.**
+  `srand((unsigned)TimeCurrentMillis())` keeps the low 32 bits and
+  `rng_seed_int` XORs only 4 bytes of each timestamp, so a wallet made at
+  `t` has the same key as one made at `t + 2³² ms` with the same `(d0,d1)`.
+  A full-period sweep therefore covers every creation date, at the cost of
+  ~795× the 90-min window per `(d0,d1)` cell.
+
 ## ✅ RECOVERED & CONFIRMED: 12W54 (the big one)
 
 `12W54invTqR53jsa5USySPW2BNbKtyFgoT` was a Trust Wallet MT19937 ec-new
