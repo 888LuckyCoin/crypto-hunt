@@ -100,6 +100,16 @@ jobs:
           # (24-byte) entropy, so that is the first pass; the echo above is
           # left untouched so the remote feeder's ledger keeps advancing.
           case "$MODE" in
+            # phpco1x<mt_off>: scan ONE key at MT stream output offset
+            # <mt_off> (key index = mt_off/32).  The PHP victims that
+            # phpco1 (offset 0) missed are overwhelmingly at key index 1,
+            # i.e. MT_OFF=32, so this is 16x cheaper than phpco16.
+            phpco1x*)
+              MT_OFF="${MODE#phpco1x}"
+              export MT_OFF
+              RUNMODE="phpco1"
+              echo "phpco single-offset: MT_OFF=$MT_OFF"
+              ;;
             mtlow*)
               if [ -z "$PFX" ]; then
                 RUNMODE="twmk"

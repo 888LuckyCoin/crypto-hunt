@@ -26,7 +26,18 @@ PENDING_TTL = 75 * 60
 
 FULL = 4_294_967_296
 WIN_LO, WIN_HI = 1_200_000_000, 1_800_000_000
+
+# While a priority mode is unfinished, all runner slots are reserved for it.
+# The 7,561 seeds phpco1 found at offset 0 are far short of Milk Sad's 10,573
+# unique PHP seeds; the missing ~3,000 are almost all at key index 1, so a
+# single-offset sweep (MT_OFF=32) recovers them 16x faster than phpco16.
+PRIORITY_MODES = ("phpco1x32",)
+
 TASKS = [
+    # Single key at MT offset 32 (= key index 1) of every seed.  Recovers
+    # the ~3,000 PHP seeds (incl. the 14 funded BSV = $1.75) that offset 0
+    # missed.  One key/seed => full 2^32 in ~30 min on 20 runners.
+    ("phpco1x32", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
     # --- cheap modes first: a full 2^32 sweep is ~1-2 h each on 20 runners ---
     # --- highest value: recover the keys of EVERY Milk Sad PHPCoinAddress
     # victim, not just the ones currently funded.  union_full has BTC/BCH/
@@ -474,15 +485,16 @@ def main_once():
     log("outstanding=%d | %s" % (n, ledger_summary(done)))
     # Priority: while the phpco16 live-money sweep is unfinished, reserve all
     # runner slots for it (its 14 BSV victims are the only non-dust prize).
-    php16 = [t for t in TASKS if t[0] == "phpco16"]
     ptasks = TASKS
-    if php16:
-        m, eb, pfx, lo, hi, ch = php16[0]
-        cov = 0
-        for a, b in done.get((m, int(eb), pfx), []):
-            cov += max(0, min(b, hi) - max(a, lo))
-        if hi > lo and cov / (hi - lo) < 0.999:
-            ptasks = php16[:1]
+    for cand in TASKS:
+        if cand[0] in PRIORITY_MODES:
+            m, eb, pfx, lo, hi, ch = cand
+            cov = 0
+            for a, b in done.get((m, int(eb), pfx), []):
+                cov += max(0, min(b, hi) - max(a, lo))
+            if hi > lo and cov / (hi - lo) < 0.999:
+                ptasks = [cand]
+                break
     act = active_pairs()
     while n < MAXQ:
         job = None
