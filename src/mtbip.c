@@ -525,6 +525,11 @@ static int g_rs_skiprand = 0;     /* rand()/random() draws to skip */
 static int g_rs_skipmath = 0;     /* Math.random() draws to skip */
 static uint32_t g_rs_d0 = 0;      /* pool-build time offset from seed */
 static uint32_t g_rs_d1 = 0;      /* getByte time offset from seed */
+/* 2-D sweep (rsjs2): for each s, t0 = s+d0 for d0 in [0,d0max],
+ * t1 = t0+d1 (or s+d1 when t1rel==0) for d1 in [0,d1max]. */
+static uint32_t g_rs_d0max = 0, g_rs_d1max = 0;
+static int g_rs_t1rel = 1;
+static uint64_t g_rs_cur_s = 0, g_rs_cur_t0 = 0, g_rs_cur_t1 = 0;
 static uint64_t g_rs_base = 1393635661000ULL;
 static int g_rs_tgt_on = 0;
 static unsigned char g_rs_tgt[20];
@@ -597,15 +602,14 @@ static void rs_fill(uint32_t seed, unsigned char *pool) {
     }
 }
 
-static void rs_key(uint64_t ts, unsigned char *out32) {
+static void rs_key_pt(const unsigned char *pool0, uint32_t t0, uint32_t t1,
+                      unsigned char *out32) {
     static const unsigned char NM1[32] = {
         0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xfe,
         0xba,0xae,0xdc,0xe6,0xaf,0x48,0xa0,0x3b,0xbf,0xd2,0x5e,0x8c,0xd0,0x36,0x41,0x40
     };
     unsigned char pool[256], ks[33], v[32];
-    rs_fill((uint32_t)ts, pool);
-    uint32_t t0 = (uint32_t)ts + g_rs_d0;
-    uint32_t t1 = (uint32_t)ts + g_rs_d1;
+    memcpy(pool, pool0, 256);
     pool[0] ^= (unsigned char)(t0);       pool[1] ^= (unsigned char)(t0 >> 8);
     pool[2] ^= (unsigned char)(t0 >> 16); pool[3] ^= (unsigned char)(t0 >> 24);
     pool[4] ^= (unsigned char)(t1);       pool[5] ^= (unsigned char)(t1 >> 8);
@@ -615,6 +619,12 @@ static void rs_key(uint64_t ts, unsigned char *out32) {
     if (memcmp(v, NM1, 32) >= 0) rs_sub32(v, NM1);
     for (int i = 31; i >= 0; i--) { if (++v[i]) break; }
     memcpy(out32, v, 32);
+}
+
+static void rs_key(uint64_t ts, unsigned char *out32) {
+    unsigned char pool[256];
+    rs_fill((uint32_t)ts, pool);
+    rs_key_pt(pool, (uint32_t)ts + g_rs_d0, (uint32_t)ts + g_rs_d1, out32);
 }
 
 static void check_priv_rs(secp256k1_context *ctx, uint64_t ts, const unsigned char *k) {
@@ -628,8 +638,15 @@ static void check_priv_rs(secp256k1_context *ctx, uint64_t ts, const unsigned ch
         if (set_has(h) || (g_rs_tgt_on && memcmp(h, g_rs_tgt, 20) == 0)) {
             char kh[65], hh[41];
             hex(k, 32, kh); hex(h, 20, hh);
-            printf("%llu\trsjs%s\t%s\t%s\n", (unsigned long long)ts,
-                   comp ? "c" : "u", kh, hh);
+            if (g_rs_d0max || g_rs_d1max)
+                printf("%llu\t%llu\t%llu\trsjs2%s\t%s\t%s\n",
+                       (unsigned long long)g_rs_cur_s,
+                       (unsigned long long)g_rs_cur_t0,
+                       (unsigned long long)g_rs_cur_t1,
+                       comp ? "c" : "u", kh, hh);
+            else
+                printf("%llu\trsjs%s\t%s\t%s\n", (unsigned long long)ts,
+                       comp ? "c" : "u", kh, hh);
             fflush(stdout);
         }
     }
@@ -856,6 +873,9 @@ int main(int argc, char **argv) {
         if ((e = getenv("RS_D1")) && *e) g_rs_d1 = (uint32_t)strtoul(e, 0, 0);
         if ((e = getenv("RS_SKIPRAND")) && *e) g_rs_skiprand = atoi(e);
         if ((e = getenv("RS_SKIPMATH")) && *e) g_rs_skipmath = atoi(e);
+        if ((e = getenv("RS_D0MAX")) && *e) g_rs_d0max = (uint32_t)strtoul(e, 0, 0);
+        if ((e = getenv("RS_D1MAX")) && *e) g_rs_d1max = (uint32_t)strtoul(e, 0, 0);
+        if ((e = getenv("RS_T1REL")) && *e) g_rs_t1rel = atoi(e);
         if ((e = getenv("RS_BASE")) && *e) g_rs_base = strtoull(e, 0, 0);
         if ((e = getenv("RS_TARGET")) && strlen(e) >= 40) {
             for (int i = 0; i < 20; i++) {
@@ -1116,10 +1136,24 @@ int main(int argc, char **argv) {
                 continue;
             }
             if (is_rsjs) {
-                uint64_t ts = g_rs_base + (start + j);
-                unsigned char kk[32];
-                rs_key(ts, kk);
-                check_priv_rs(ctx, ts, kk);
+                uint64_t s = g_rs_base + (start + j);
+                if (g_rs_d0max || g_rs_d1max) {
+                    unsigned char pool[256], kk[32];
+                    rs_fill((uint32_t)s, pool);
+                    for (uint32_t d0 = 0; d0 <= g_rs_d0max; d0++) {
+                        uint32_t t0 = (uint32_t)s + d0;
+                        for (uint32_t d1 = 0; d1 <= g_rs_d1max; d1++) {
+                            uint32_t t1 = g_rs_t1rel ? (t0 + d1) : ((uint32_t)s + d1);
+                            g_rs_cur_s = s; g_rs_cur_t0 = t0; g_rs_cur_t1 = t1;
+                            rs_key_pt(pool, t0, t1, kk);
+                            check_priv_rs(ctx, t0, kk);
+                        }
+                    }
+                } else {
+                    unsigned char kk[32];
+                    rs_key(s, kk);
+                    check_priv_rs(ctx, s, kk);
+                }
                 done++;
                 continue;
             }

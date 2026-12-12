@@ -34,6 +34,30 @@ on:
         description: "optional RS_TARGET hash160 (40 hex) for rsjs"
         required: false
         default: ""
+      rd0max:
+        description: "rsjs2: max T0-s offset (inclusive)"
+        required: false
+        default: ""
+      rd1max:
+        description: "rsjs2: max T1-T0 offset (inclusive)"
+        required: false
+        default: ""
+      rt1rel:
+        description: "rsjs2: 1 => T1=T0+d1, 0 => T1=s+d1"
+        required: false
+        default: "1"
+      rskiprand:
+        description: "rand() draws to skip before seeding MWC"
+        required: false
+        default: "0"
+      rskipmath:
+        description: "Math.random draws to skip before pool fill"
+        required: false
+        default: "0"
+      rwin:
+        description: "1 = MSVC rand() (Windows), 0 = glibc random()"
+        required: false
+        default: "1"
 
 jobs:
   scan:
@@ -97,12 +121,24 @@ jobs:
           PFX: ${{ inputs.pfx }}
           RBASE: ${{ inputs.rbase }}
           RTARGET: ${{ inputs.rtarget }}
+          RD0MAX: ${{ inputs.rd0max }}
+          RD1MAX: ${{ inputs.rd1max }}
+          RT1REL: ${{ inputs.rt1rel }}
+          RSKIPRAND: ${{ inputs.rskiprand }}
+          RSKIPMATH: ${{ inputs.rskipmath }}
+          RWIN: ${{ inputs.rwin }}
         run: |
           set -o pipefail
           echo "mode=$MODE start=$START count=$COUNT eb=$EB pfx=$PFX"
           if [ -n "$RBASE" ]; then export RS_BASE="$RBASE"; fi
           if [ -n "$RTARGET" ]; then export RS_TARGET="$RTARGET"; fi
-          if [ -n "$RBASE" ]; then echo "rs base=$RBASE target=$RTARGET"; fi
+          if [ -n "$RD0MAX" ]; then export RS_D0MAX="$RD0MAX"; fi
+          if [ -n "$RD1MAX" ]; then export RS_D1MAX="$RD1MAX"; fi
+          if [ -n "$RT1REL" ]; then export RS_T1REL="$RT1REL"; fi
+          if [ -n "$RSKIPRAND" ]; then export RS_SKIPRAND="$RSKIPRAND"; fi
+          if [ -n "$RSKIPMATH" ]; then export RS_SKIPMATH="$RSKIPMATH"; fi
+          if [ -n "$RWIN" ]; then export RS_WIN="$RWIN"; fi
+          if [ -n "$RBASE" ]; then echo "rs base=$RBASE target=$RTARGET d0max=$RD0MAX d1max=$RD1MAX t1rel=$RT1REL skiprand=$RSKIPRAND skipmath=$RSKIPMATH win=$RWIN"; fi
           date -u +"start %F %T UTC"
           RUNMODE="$MODE"
           # The remote MT flood (mtlow_direct / mtlow16 / mtlow16all44) was
