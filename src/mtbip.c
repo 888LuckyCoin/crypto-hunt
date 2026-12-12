@@ -528,6 +528,7 @@ static uint32_t g_rs_d1 = 0;      /* getByte time offset from seed */
 /* 2-D sweep (rsjs2): for each s, t0 = s+d0 for d0 in [0,d0max],
  * t1 = t0+d1 (or s+d1 when t1rel==0) for d1 in [0,d1max]. */
 static uint32_t g_rs_d0max = 0, g_rs_d1max = 0;
+static uint32_t g_rs_d0min = 0, g_rs_d1min = 0;
 static int g_rs_t1rel = 1;
 static uint64_t g_rs_cur_s = 0, g_rs_cur_t0 = 0, g_rs_cur_t1 = 0;
 static uint64_t g_rs_base = 1393635661000ULL;
@@ -879,6 +880,8 @@ int main(int argc, char **argv) {
         if ((e = getenv("RS_SKIPMATH")) && *e) g_rs_skipmath = atoi(e);
         if ((e = getenv("RS_D0MAX")) && *e) g_rs_d0max = (uint32_t)strtoul(e, 0, 0);
         if ((e = getenv("RS_D1MAX")) && *e) g_rs_d1max = (uint32_t)strtoul(e, 0, 0);
+        if ((e = getenv("RS_D0MIN")) && *e) g_rs_d0min = (uint32_t)strtoul(e, 0, 0);
+        if ((e = getenv("RS_D1MIN")) && *e) g_rs_d1min = (uint32_t)strtoul(e, 0, 0);
         if ((e = getenv("RS_T1REL")) && *e) g_rs_t1rel = atoi(e);
         if ((e = getenv("RS_BASE")) && *e) g_rs_base = strtoull(e, 0, 0);
         if ((e = getenv("RS_TARGET")) && strlen(e) >= 40) {
@@ -1141,12 +1144,12 @@ int main(int argc, char **argv) {
             }
             if (is_rsjs) {
                 uint64_t s = g_rs_base + (start + j);
-                if (g_rs_d0max || g_rs_d1max) {
+                if (g_rs_d0max || g_rs_d1max || g_rs_d0min || g_rs_d1min) {
                     unsigned char pool[256], kk[32];
                     rs_fill((uint32_t)s, pool);
-                    for (uint32_t d0 = 0; d0 <= g_rs_d0max; d0++) {
+                    for (uint32_t d0 = g_rs_d0min; d0 <= g_rs_d0max; d0++) {
                         uint32_t t0 = (uint32_t)s + d0;
-                        for (uint32_t d1 = 0; d1 <= g_rs_d1max; d1++) {
+                        for (uint32_t d1 = g_rs_d1min; d1 <= g_rs_d1max; d1++) {
                             uint32_t t1 = g_rs_t1rel ? (t0 + d1) : ((uint32_t)s + d1);
                             g_rs_cur_s = s; g_rs_cur_t0 = t0; g_rs_cur_t1 = t1;
                             rs_key_pt(pool, t0, t1, kk);

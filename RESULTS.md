@@ -12,6 +12,34 @@ Updated 2026-12-12 (UTC). All values in **coins + live USD**, never satoshi.
 | BTG | $0.233797 |
 | DOGE | $0.04740905 |
 
+## Randstorm model: VALIDATED end-to-end (2026-12-12)
+
+The `rsjs` scanner is no longer a guess. **Node 0.11.6 (V8 3.20.14.1 — the
+same engine as Chrome 30)** running the real `bitcoinjs-0.1.3-min.js`
+produced private key `360d6e7d…c034346` → `17znN2JEXoGeCucMKNBkXbzhkqSfi5eEru`.
+Replaying the scanner model with `p = T0 − 78 ms`, `skiprand = 2`,
+`d1 = 1624 ms` reproduces that exact key.
+
+Two independent proofs:
+
+| proof | result |
+|---|---|
+| 256-byte pool vs real V8 3.20 | matched at `p = T0 − 93 ms`, `sr = 2` |
+| full private key vs real bitcoinjs 0.1.3 | matched at `p = T0 − 78 ms`, `sr = 2`, `d1 = 1624` |
+
+Consequences for the sweep:
+
+- the `srand()` seed is the **process start in ms**, not the script time;
+- Windows V8 consumes **2 `rand()` draws** (isolate hash seed) before the
+  page's context MWC seed, so `skiprand = 2`;
+- `d0 = T0 − p` and `d1 = T1 − T0` are genuine 1 ms-resolution unknowns;
+- with V8's Date cache warm (always true inside Chrome), `d1 ≈ 15 ms`,
+  not the ~2 s first-Date warm-up seen in a bare Node process.
+
+Target `1NUhcfv…` is now swept as a 3-D grid over the 52 min before its
+funding tx (`1395038931 → 1395042082`): `d0 0–2000`, `d1 0–600`, `sr = 2`,
+in cheapest-first batches (`tools/win/rs_drive2.py`).
+
 ## ✅ RECOVERED & CONFIRMED: 12W54 (the big one)
 
 `12W54invTqR53jsa5USySPW2BNbKtyFgoT` was a Trust Wallet MT19937 ec-new
