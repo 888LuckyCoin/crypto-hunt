@@ -82,13 +82,21 @@ Top BSV leftovers:
 | `1ECp6pZbxtD2VSnyhSodMcnyEXDcSJK3Bf` | 0.01027741 | $0.15 |
 | `1BCCERTYsu6TBjRUH8mWwkEXUc6GWzeK5H` | 0.00904800 | $0.13 |
 
-`phpco1` (offset-0 key) is 100 % done and recovered 7,158 seeds, but the live
-money sits at **offsets 1–15** of seeds whose offset-0 address was never a
-victim. Regenerating all 16 keys for the 7,158 known seeds recovered 46 more
-BTG dust keys (0.00298 BTG) but none of the BSV ones.
+`phpco1` (offset-0 key) is 100 % done (verified: one interval, 0 gaps) and
+recovered 7,158 seeds. The 14 BSV addresses are **not** at offset 0 of any
+seed, and a scan of offsets 0–511 of the 7,158 known seeds found **0 of the
+14 BSV keys** (only 51 BTG dust keys, 0.0030 BTG). So the BSV keys live at
+offsets ≥1 of seeds we do **not** know, i.e. the ones whose offset-0 address
+was never funded.
 
-**`phpco16` (all 16 keys per seed) is now the top task**, full 2^32 sweep,
-~7 h at 20 runners. It recovers every one of the 164 live addresses.
+All 14 BSV prefixes are present in `victim_phpold.pfx8`, so `phpco16` will
+match them **if** their offset is ≤ 15. `phpco16` (all 16 keys/seed, full
+2^32 seed space) is running with **all 20 runner slots reserved** for it
+(~74 min/job, ~8 h total). The C `phpco` mode was extended to 128 keys/seed
+so a follow-up `phpco64` (offsets 16–63) is ready if needed.
+
+All 14 BSV balances re-verified live just now: **0.11873196 BSV = $1.75**,
+14/14 still funded.
 
 ## What is running
 
