@@ -6,7 +6,8 @@ hunt/RECOVERED_KEYS.tsv, then runs btg_sweep.py in batch mode.  It is
 idempotent: keys whose UTXOs are already spent simply contribute nothing,
 so it is safe to run on every supervisor tick.
 
-Only UTXOs >= --min-value are spent (default 1000 sat) to stay above fee.
+Only UTXOs >= --min-value are spent (default 1,000,000 sat = 0.01 BTG);
+smaller dust is ignored.
 """
 import argparse, json, os, re, subprocess, sys
 
@@ -37,7 +38,7 @@ def collect():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--min-value", type=int, default=1000)
+    ap.add_argument("--min-value", type=int, default=1_000_000)
     ap.add_argument("--fee-rate", type=float, default=2.0)
     ap.add_argument("--dry", action="store_true")
     args = ap.parse_args()

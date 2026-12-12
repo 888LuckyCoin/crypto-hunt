@@ -39,7 +39,7 @@ DEFAULTS = {
     "btc":  dict(fee_rate=10.0, min_value=2000, sighash="legacy", fork_id=0),
     "bch":  dict(fee_rate=1.0, min_value=600, sighash="forkid", fork_id=0),
     "bsv":  dict(fee_rate=0.5, min_value=600, sighash="forkid", fork_id=0),
-    "btg":  dict(fee_rate=2.0, min_value=600, sighash="forkid", fork_id=79),
+    "btg":  dict(fee_rate=2.0, min_value=1_000_000, sighash="forkid", fork_id=79),
     "doge": dict(fee_rate=1000.0, min_value=1_000_000, sighash="legacy", fork_id=0),
 }
 

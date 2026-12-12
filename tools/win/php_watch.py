@@ -78,8 +78,9 @@ def main():
         seen.add((h, key))
         if key in done:
             continue
-        # skip BTG dust that fees would eat
-        if coin == "btg" and sats < 2500:
+        # BTG is a dust coin (max ~0.14 BTG total).  Do not spend runner
+        # time / fees sweeping it; only BSV (and other real-value coins).
+        if coin == "btg":
             continue
         print("FOUND %s %s seed=%s %d sat" % (coin, h, seed, sats), flush=True)
         p = subprocess.run([PY, os.path.join(TOOLS, "sweep.py"),
