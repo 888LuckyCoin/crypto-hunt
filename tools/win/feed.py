@@ -28,15 +28,14 @@ FULL = 4_294_967_296
 WIN_LO, WIN_HI = 1_200_000_000, 1_800_000_000
 
 # While a priority mode is unfinished, all runner slots are reserved for it.
-# The 7,561 seeds phpco1 found at offset 0 are far short of Milk Sad's 10,573
-# unique PHP seeds; the missing ~3,000 are almost all at key index 1, so a
-# single-offset sweep (MT_OFF=32) recovers them 16x faster than phpco16.
-# Single-key sweeps at increasing key index, ordered by how many of the
-# missing PHP seeds they hold (offset 1: 72%, 3: 14%, 2: 5%, 5: 3% ...).
-# MT_OFF = 32 * key_index.
-PRIORITY_MODES = ("phpco1x32", "phpco1x96", "phpco1x64", "phpco1x160",
-                   "phpco1x128", "phpco1x224", "phpco1x192", "phpco1x288",
-                   "phpco1x256", "phpco1x320", "phpco1x352", "phpco1x480")
+# The 13 remaining BSV keys (~$1.75) are at unknown offsets 1-15 of unknown
+# seeds.  A single-offset sweep of offset 1 matched 0/14 in 27% of the
+# space (the one we have is at offset 7), so they are spread across offsets.
+# phpco16 amortizes the MT-stream setup over all 16 keys of a seed
+# (~115k keys/s/job vs ~40k for a 1-key pass), so ONE full phpco16 pass
+# covers every offset 0-15 in ~8h — ~3x cheaper than 15 single-offset
+# passes (~22h).  ~15% of phpco16 is already done, so ~7h remain.
+PRIORITY_MODES = ("phpco16",)
 
 TASKS = [
     # Single key at key index 1..15 of every seed.  Recovers the ~3,000 PHP
