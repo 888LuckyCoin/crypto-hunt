@@ -78,7 +78,7 @@ All four reproduce exactly (`rsmodel` and the C `RS_OFF` path).  The scanner
 now takes `RS_OFF` and CI stage `Z1` checks offset 33; the campaign tests
 offsets 33/66/99 over the 30 min before the payout as hedges.
 
-### Two timing facts that bound the target
+### Three facts that bound the target
 
 - **`bitcoinjs.min.js` on blockchain.info switched to `crypto.getRandomValues`
   before 2014-03-15.**  The 2012-06/2012-10 snapshots use pure
@@ -87,6 +87,25 @@ offsets 33/66/99 over the 30 min before the payout as hedges.
   2014 blockchain.info wallet is only weak on a browser without
   `getRandomValues` (IE ≤10, Firefox ≤20, Chrome <11) — and only Chrome ≤30
   (V8 ≤3.20) matches this V8 model.
+- **blockchain.info's 2013+ wrapper adds *two more* secrets to the pool.**
+  `wallet.min.js`'s `generateNewKey` calls `_seed(password)` *before* the
+  `new Bitcoin.ECKey(false)`.  `_seed` does `rng_seed_time()` **and**
+  XORs `SHA256(mainPassword)` (8 words) into the pool; the signup page
+  (`wallet-signup.js`) calls `rng_seed_time()` once more first.  On top of
+  that, the `<body data-extra-seed="…">` attribute (present from 2013-05,
+  verified in the 2013-05-01 … 2014-06-22 snapshots; absent in 2012-09 …
+  2013-01) is 32 bytes of random.org entropy, XORed in at pool[44..75] and
+  **stored in the wallet JSON** (`"extra_seed": …`).  So a 2013+ blockchain.info
+  key is a function of `(process time, d0, d1, password, extra_seed)`, not of
+  time alone.  Recovering one needs the wallet file + password (Unciphered's
+  model); a bare time sweep only matches **bare bitcoinjs users** (Coinpunk,
+  bitaddress, etc.) that never had the `_seed`/extra-seed wrapper.
+- **The key is periodic in absolute time with period 2³² ms ≈ 49.7 days.**
+  `srand((unsigned)TimeCurrentMillis())` keeps the low 32 bits and
+  `rng_seed_int` XORs only 4 bytes of each timestamp, so a wallet made at
+  `t` has the same key as one made at `t + 2³² ms` with the same `(d0,d1)`.
+  A full-period sweep therefore covers every creation date, at the cost of
+  ~795× the 90-min window per `(d0,d1)` cell.
 - **The key is periodic in absolute time with period 2³² ms ≈ 49.7 days.**
   `srand((unsigned)TimeCurrentMillis())` keeps the low 32 bits and
   `rng_seed_int` XORs only 4 bytes of each timestamp, so a wallet made at
