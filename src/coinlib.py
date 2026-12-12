@@ -28,7 +28,11 @@ def norm_coin(c: str) -> str:
 
 
 def hash160(data: bytes) -> bytes:
-    return b.Ripemd160.Hasher().QuickDigest(b.Sha256.Hasher().QuickDigest(data))
+    # bip_utils >= 2.x exposes QuickDigest directly on the hash class.
+    try:
+        return b.Ripemd160.QuickDigest(b.Sha256.QuickDigest(data))
+    except AttributeError:  # older API
+        return b.Ripemd160.Hasher().QuickDigest(b.Sha256.Hasher().QuickDigest(data))
 
 
 def sha256(data: bytes) -> bytes:

@@ -48,9 +48,22 @@ def electrum_balance(host, scripthash, port=50002, timeout=20):
 
 
 def btc(addr):
-    j = http_json(f"https://blockstream.info/api/address/{addr}")
-    st = j["chain_stats"]
-    return int(st["funded_txo_sum"]) - int(st["spent_txo_sum"]), "blockstream"
+    # Electrum first: public ElectrumX servers do not 429 like blockstream.info.
+    sh = coinlib.electrum_scripthash(addr)
+    last = None
+    for host in ("electrum.blockstream.info", "electrum.emzy.de",
+                 "electrum.bitaroo.net"):
+        try:
+            return electrum_balance(host, sh), f"electrum:{host}"
+        except Exception as e:
+            last = e
+    try:
+        j = http_json(f"https://blockstream.info/api/address/{addr}")
+        st = j["chain_stats"]
+        return int(st["funded_txo_sum"]) - int(st["spent_txo_sum"]), "blockstream"
+    except Exception:
+        pass
+    raise IOError(f"no working BTC endpoint ({last})")
 
 
 def doge(addr):

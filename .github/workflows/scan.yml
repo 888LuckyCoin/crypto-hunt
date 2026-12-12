@@ -26,6 +26,14 @@ on:
         description: "optional targets/<file> pfx8 to use instead of union_full"
         required: false
         default: ""
+      rbase:
+        description: "optional RS_BASE (ms) for rsjs"
+        required: false
+        default: ""
+      rtarget:
+        description: "optional RS_TARGET hash160 (40 hex) for rsjs"
+        required: false
+        default: ""
 
 jobs:
   scan:
@@ -87,9 +95,14 @@ jobs:
           COUNT: ${{ inputs.count }}
           EB: ${{ inputs.eb }}
           PFX: ${{ inputs.pfx }}
+          RBASE: ${{ inputs.rbase }}
+          RTARGET: ${{ inputs.rtarget }}
         run: |
           set -o pipefail
           echo "mode=$MODE start=$START count=$COUNT eb=$EB pfx=$PFX"
+          if [ -n "$RBASE" ]; then export RS_BASE="$RBASE"; fi
+          if [ -n "$RTARGET" ]; then export RS_TARGET="$RTARGET"; fi
+          if [ -n "$RBASE" ]; then echo "rs base=$RBASE target=$RTARGET"; fi
           date -u +"start %F %T UTC"
           RUNMODE="$MODE"
           # The remote MT flood (mtlow_direct / mtlow16 / mtlow16all44) was
