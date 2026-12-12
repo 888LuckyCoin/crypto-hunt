@@ -75,7 +75,10 @@ real library (`jsbn_multi2.js`, `p=1797080359096`, `T0=1797080360285`,
 | 4 | 99 | `1HJnbXSp4StbziUm16NL9x39CSaiVRY62x` |
 
 All four reproduce exactly (`rsmodel` and the C `RS_OFF` path).  The scanner
-now takes `RS_OFF` and CI stage `Z1` checks offset 33; the campaign tests
+now takes `RS_OFF`; CI stage `Z1` (run `48980859174`, 2026-12-12) produced
+the exact offset-33 key
+`556f543fa38fd8ba2701a54133bd20ad50b01f46a3909344b3af1bc13c742378`
+→ hash160 `62543409778b61ce836d13e5f5f5f84e5796d3bb`.  The campaign tests
 offsets 33/66/99 over the 30 min before the payout as hedges.
 
 ### Three facts that bound the target
