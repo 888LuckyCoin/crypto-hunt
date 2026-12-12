@@ -1215,12 +1215,11 @@ int main(int argc, char **argv) {
             #pragma omp atomic
 #endif
             done++;
-#ifdef _OPENMP
-            if (omp_get_thread_num() == 0 && (done & 0xFFFFF) == 0) {
-#else
-            if ((done & 0xFFFFF) == 0) {
-#endif
-                fprintf(stderr, "# %llu / %llu seeds\n", (unsigned long long)done, (unsigned long long)count);
+            /* Per-thread progress; the old shared-counter test raced and
+             * almost never printed. */
+            if ((j & 0x3FFFF) == 0) {
+                fprintf(stderr, "# %llu / %llu seeds\n",
+                        (unsigned long long)(start + j), (unsigned long long)count);
             }
         }
         secp256k1_context_destroy(ctx);
