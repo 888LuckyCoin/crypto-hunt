@@ -580,7 +580,11 @@ static void rs_glibc_state2(uint32_t seed, int skip, uint32_t *s0, uint32_t *s1)
 
 static void rs_fill(uint32_t seed, unsigned char *pool) {
     uint32_t s0, s1;
-    if (g_rs_win) {
+    if (g_rs_win == 2) {
+        /* POSIX V8 3.20 never calls srandom(): glibc random() runs from its
+         * default seed 1, so the pool is fixed and only T0/T1 vary. */
+        rs_glibc_state2(1u, g_rs_skiprand, &s0, &s1);
+    } else if (g_rs_win) {
         uint32_t st = seed;
         for (int i = 0; i < g_rs_skiprand; i++) st = st * 214013u + 2531011u;
         st = st * 214013u + 2531011u; s0 = (st >> 16) & 0x7fff;
