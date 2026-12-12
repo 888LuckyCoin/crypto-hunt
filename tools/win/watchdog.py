@@ -65,8 +65,8 @@ def main():
                            stdout=open(os.path.join(WIN, "php_watch.out"), "ab"),
                            stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
             if tick % 10 == 0:
+                # SWEEPALL (BTG-only dust) is disabled; BTG is not swept.
                 for script, name in ((AGGREGATE, "aggregate.log"),
-                                     (SWEEPALL, "sweep_all.log"),
                                      (SWEEPHITS, "sweep_hits.log"),
                                      (SWEEPTARGETS, "sweep_targets.log"),
                                      (STATUS, "status.log"), (PUBLISH, "publish.log")):

@@ -176,10 +176,12 @@ any funded key the instant its match appears.
 - `watchdog.py` owns `feed.py`, runs the funded-key detector every 60 s,
   `tw_watch.py` (instant sweep of known live keys), and the 10-minute
   aggregate / sweep / status / publish cycle.
-- **Dust sweeping disabled:** BTG is a dust coin (max ~0.14 BTG ≈ $0.03
-  total), so `php_watch.py` now skips BTG entirely and only sweeps BSV;
-  `sweep.py`/`sweep_all.py` raise the BTG dust floor to 1,000,000 sat
-  (0.01 BTG).  Real-value coins (BTC/BCH/BSV/DOGE) are unchanged.
+- **Dust sweeping disabled (BTG):** BTG is a dust coin (max ~0.14 BTG ≈
+  $0.03 total).  `php_watch.py` skips BTG (BSV only); `tw_watch.py`,
+  `sweep_hits.py`, `sweep_targets.py` drop BTG from their coin lists;
+  the BTG-only `sweep_all.py` is removed from the watchdog cycle; and
+  `sweep.py` raises the BTG dust floor to 1,000,000 sat.  Real-value
+  coins (BTC/BCH/BSV/DOGE) are unchanged.
 
 ## Next
 

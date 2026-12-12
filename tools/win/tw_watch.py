@@ -49,7 +49,7 @@ def main():
         f.write("hash160 %s\nseed %s\nprivkey %s\n" % (TARGET, seed, key))
     print("FOUND 12W54 key %s seed %s" % (key, seed), flush=True)
     rc_all = 0
-    for coin in ("bsv", "btg", "bch", "btc", "doge"):
+    for coin in ("bsv", "bch", "btc", "doge"):  # no BTG: dust coin
         print("=== sweep", coin, "===", flush=True)
         p = subprocess.run([PY, os.path.join(TOOLS, "sweep.py"),
                             "--coin", coin, "--key", key, "--broadcast"],

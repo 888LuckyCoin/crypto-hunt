@@ -52,7 +52,7 @@ def candidates():
 
 def main():
     dry = "--dry" in sys.argv
-    coins = "btc,bch,bsv,btg,doge"
+    coins = "btc,bch,bsv,doge"  # no BTG: dust coin
     if "--coins" in sys.argv:
         coins = sys.argv[sys.argv.index("--coins") + 1]
     cand = candidates()
