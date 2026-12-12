@@ -54,20 +54,32 @@ SELFTEST2 = dict(tag="Z1", base=1797080359096, span=1, d0min=1189, d0max=1189,
 # (page load, ~50-1000 ms); d1 = eval -> first getByte (auto-generate = ms,
 # click = seconds).  sr = rand() draws before the context MWC seed (2 on
 # Windows V8 3.20; 1/3 are cheap alternates).
+# Short window right before the withdrawal pipeline started (1MdQN99 funded
+# 1395037220).  Used for the cheap multi-key-offset hedges.
+HBASE = TX - 1800000
+HSPAN = 1800000
+
 STAGES = [
     # One-key CI check of the whole pipeline (known key from node 0.11.6).
     SELFTEST,
+    # Second CI check: 4-key session, offset 33 (multi-key RC4 stream).
+    SELFTEST2,
     # Core bet: auto-generating page, d1 <= 48 ms, 90 min ending at payout.
-    dict(tag="A", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=2, sm=0),
+    dict(tag="A", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=2, sm=0, off=0),
+    # Multi-key hedges: the displayed address was key #2/#3/#4 of the session
+    # (offsets 33/66/99), over the 30 min before the withdrawal pipeline.
+    dict(tag="H1", base=HBASE, span=HSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=2, sm=0, off=33),
+    dict(tag="H2", base=HBASE, span=HSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=2, sm=0, off=66),
+    dict(tag="H3", base=HBASE, span=HSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=2, sm=0, off=99),
     # Same window, wider click delay (up to 200 ms).
-    dict(tag="B", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=49, d1max=200, sr=2, sm=0),
+    dict(tag="B", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=49, d1max=200, sr=2, sm=0, off=0),
     # skiprand alternates for the cheap core region.
-    dict(tag="C", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=1, sm=0),
-    dict(tag="D", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=3, sm=0),
+    dict(tag="C", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=1, sm=0, off=0),
+    dict(tag="D", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=3, sm=0, off=0),
     # Slow page load (up to 3 s) with the core d1.
-    dict(tag="E", base=WBASE, span=WSPAN, d0min=1001, d0max=3000, d1min=0, d1max=48, sr=2, sm=0),
+    dict(tag="E", base=WBASE, span=WSPAN, d0min=1001, d0max=3000, d1min=0, d1max=48, sr=2, sm=0, off=0),
     # Long click delay (0.2-0.6 s) for the core window.
-    dict(tag="F", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=201, d1max=600, sr=2, sm=0),
+    dict(tag="F", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=201, d1max=600, sr=2, sm=0, off=0),
 ]
 
 
@@ -192,7 +204,10 @@ def run_batch(stage, base, span):
             return False
 
     hits = 0
-    for rid in mine:
+    # Let GitHub finalise the last logs before downloading them (a hit printed
+    # in the final seconds would otherwise be missed).
+    time.sleep(25)
+    for rid in sorted(mine):
         hits += rc.collect(rid, tag)
     rc.log("batch %s done hits=%d" % (tag, hits))
     return bool(mine)

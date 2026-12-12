@@ -38,8 +38,9 @@ MAXKEYS = 2400000000        # keys per chunk that fit in the 5.6 h timeout
 
 # rsjs (single seed):  s \t rsjs[cu] \t key \t h160
 # rsjs2 (2-D sweep):   s \t t0 \t t1 \t rsjs2[oNN][cu] \t key \t h160
+# NOTE: t0/t1 are 32-bit (they wrap at 2^32), so they are 10 digits, not 13.
 MATCH_RE = re.compile(
-    r"(\d{13})(?:\t(\d{13})\t(\d{13}))?\t(rsjs2?o?\d*[cu])\t([0-9a-f]{64})\t([0-9a-f]{40})")
+    r"(\d{13})\t(?:(\d+)\t(\d+)\t)?(rsjs2?o?\d*[cu])\t([0-9a-f]{64})\t([0-9a-f]{40})")
 
 
 def log(msg):
@@ -140,13 +141,33 @@ def collect(rid, tag):
     if st == "ERR" or not j.get("jobs"):
         return 0
     jid = j["jobs"][0]["id"]
-    txt = job_log(jid)
+    txt = ""
+    # GitHub finalises the job log a few seconds after the run completes; an
+    # immediate fetch can return an empty/error body.  Retry until the setup
+    # banner is present.
+    for attempt in range(10):
+        txt = job_log(jid)
+        if "MODE:" in txt or "prefixes" in txt:
+            break
+        time.sleep(12)
+    seen = set()
+    if os.path.exists(HITS):
+        for line in open(HITS, encoding="utf-8"):
+            try:
+                r = json.loads(line)
+                seen.add((r.get("run"), r.get("key")))
+            except Exception:
+                pass
     n = 0
     for m in MATCH_RE.finditer(txt):
+        key = m.group(5)
+        if (rid, key) in seen:
+            continue
+        seen.add((rid, key))
         rec = {"stage": tag, "run": rid, "s": int(m.group(1)),
                "t0": int(m.group(2)) if m.group(2) else None,
                "t1": int(m.group(3)) if m.group(3) else None,
-               "tag": m.group(4), "key": m.group(5), "h160": m.group(6)}
+               "tag": m.group(4), "key": key, "h160": m.group(6)}
         with open(HITS, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec) + "\n")
         log("MATCH stage=%s run=%s %s" % (tag, rid, json.dumps(rec)))
