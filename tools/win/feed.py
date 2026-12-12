@@ -31,13 +31,29 @@ WIN_LO, WIN_HI = 1_200_000_000, 1_800_000_000
 # The 7,561 seeds phpco1 found at offset 0 are far short of Milk Sad's 10,573
 # unique PHP seeds; the missing ~3,000 are almost all at key index 1, so a
 # single-offset sweep (MT_OFF=32) recovers them 16x faster than phpco16.
-PRIORITY_MODES = ("phpco1x32",)
+# Single-key sweeps at increasing key index, ordered by how many of the
+# missing PHP seeds they hold (offset 1: 72%, 3: 14%, 2: 5%, 5: 3% ...).
+# MT_OFF = 32 * key_index.
+PRIORITY_MODES = ("phpco1x32", "phpco1x96", "phpco1x64", "phpco1x160",
+                   "phpco1x128", "phpco1x224", "phpco1x192", "phpco1x288",
+                   "phpco1x256", "phpco1x320", "phpco1x352", "phpco1x480")
 
 TASKS = [
-    # Single key at MT offset 32 (= key index 1) of every seed.  Recovers
-    # the ~3,000 PHP seeds (incl. the 14 funded BSV = $1.75) that offset 0
-    # missed.  One key/seed => full 2^32 in ~30 min on 20 runners.
+    # Single key at key index 1..15 of every seed.  Recovers the ~3,000 PHP
+    # seeds (incl. the 14 funded BSV = $1.75) that offset 0 missed.  One
+    # key/seed => a full 2^32 sweep is ~1 h, 16x cheaper than phpco16.
     ("phpco1x32", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x96", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x64", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x160", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x128", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x224", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x192", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x288", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x256", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x320", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x352", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
+    ("phpco1x480", "32", "victim_phpold.pfx8", 0, FULL, 32_000_000),
     # --- cheap modes first: a full 2^32 sweep is ~1-2 h each on 20 runners ---
     # --- highest value: recover the keys of EVERY Milk Sad PHPCoinAddress
     # victim, not just the ones currently funded.  union_full has BTC/BCH/
