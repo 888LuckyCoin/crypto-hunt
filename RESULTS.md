@@ -68,6 +68,13 @@ two selftests reproduce their exact keys — `Z0` (run `48982441370`) gives
 `556f543f…` → `62543409…`.  Hit collection now also retries the GitHub log
 fetch and de-duplicates, so a match printed in the final seconds is kept.
 
+Stage `A` batch 1 (20 × 1.9e9 keys; `d0 0–1000`, `d1 0–48`, the 13 min
+before the withdrawal pipeline) started 2026-12-12 14:04 UTC, ETA ≈ 5.5 h.
+A 20-min safety net (`tools/win/rs_recollect.py` + `rs_handle.py`, automation
+`rs-hit-recollect`) re-reads finished run logs, verifies every key on all five
+coins, and sweeps funded ones, so a driver crash or a late log cannot lose a
+match.
+
 ### Multi-key sessions (RC4 stream offset) — validated
 
 `rng_state` is a module-global Arcfour and `rng_get_byte()` returns
