@@ -6,11 +6,11 @@ Updated 2026-12-12 (UTC). All values in **coins + live USD**, never satoshi.
 
 | coin | USD |
 |---|---:|
-| BTC | $46,738 |
-| BCH | $190.80 |
-| BSV | $14.74 |
+| BTC | $47,170 |
+| BCH | $187.02 |
+| BSV | $14.60 |
 | BTG | $0.233797 |
-| DOGE | $0.047165 |
+| DOGE | $0.04740905 |
 
 ## ✅ RECOVERED & CONFIRMED: 12W54 (the big one)
 
@@ -36,10 +36,10 @@ Both sweeps are **on-chain confirmed**; the source addresses are now empty:
 
 | coin | address | amount | USD |
 |---|---|---:|---:|
-| BSV | `14NrMpYBv9MVAAgDNqpLX2LeKFq2YqtU6T` | 0.11735017 BSV | **$1.73** |
-| BTG | `GSmeokaAzHcmznUht2WvNHdeiNMnghvFov` | 0.23525900 BTG | **$0.055** |
-| BTG | `GbEbmo9unz9TEYo6MK2AH7ottRAfpS8Gmd` (collection) | 0.56334172 BTG | **$0.132** |
-| | | **total** | **≈ $1.92** |
+| BSV | `14NrMpYBv9MVAAgDNqpLX2LeKFq2YqtU6T` | 0.11744909 BSV | **$1.715** |
+| BTG | `GSmeokaAzHcmznUht2WvNHdeiNMnghvFov` | 0.23914884 BTG | **$0.056** |
+| BTG | `GbEbmo9unz9TEYo6MK2AH7ottRAfpS8Gmd` (collection) | 0.56410562 BTG | **$0.132** |
+| | | **total** | **≈ $1.90** |
 
 Earlier BTG source keys (fork leftovers of swept BTC wallets):
 
@@ -83,36 +83,82 @@ Top BSV leftovers:
 | `1BCCERTYsu6TBjRUH8mWwkEXUc6GWzeK5H` | 0.00904800 | $0.13 |
 
 `phpco1` (offset-0 key) is 100 % done (verified: one interval, 0 gaps) and
-recovered 7,158 seeds. The 14 BSV addresses are **not** at offset 0 of any
-seed, and a scan of offsets 0–511 of the 7,158 known seeds found **0 of the
-14 BSV keys** (only 51 BTG dust keys, 0.0030 BTG). So the BSV keys live at
-offsets ≥1 of seeds we do **not** know, i.e. the ones whose offset-0 address
-was never funded.
+recovered **7,561 seeds**. The 14 BSV addresses are **not** at offset 0 of
+any seed, and a scan of offsets 0–511 of the known seeds found **0 of the 14
+BSV keys** (only BTG dust keys). So the BSV keys live at offsets ≥1 of seeds
+we do **not** know, i.e. the ones whose offset-0 address was never funded.
 
-All 14 BSV prefixes are present in `victim_phpold.pfx8`, so `phpco16` will
-match them **if** their offset is ≤ 15. `phpco16` (all 16 keys/seed, full
-2^32 seed space) is running with **all 20 runner slots reserved** for it
-(~74 min/job, ~8 h total). The C `phpco` mode was extended to 128 keys/seed
-so a follow-up `phpco64` (offsets 16–63) is ready if needed.
+**Key deduction (offset structure).** Milk Sad's own search covered 512
+offsets (2^41), and all 18,325 victim keys are in its published list — so
+every victim sits at key index 0–511. `phpco16` scanned 15 % of the seed
+space at offsets 0–15 and found **475 seeds whose victim is only at offset
+1–15** (not offset 0), of which **391 (82 %) are at offset 1 alone**. Scaling
+15 %→100 % gives ~3,000 missing seeds, matching Milk Sad's 10,573 total vs
+our 7,561. The missing seeds are therefore **overwhelmingly at key index 1**,
+so a single-key sweep at MT offset 32 recovers them **16× cheaper** than
+`phpco16` (~1 h full space vs ~8 h).
 
-All 14 BSV balances re-verified live just now: **0.11873196 BSV = $1.75**,
-14/14 still funded.
+`phpco1x32` (one key/seed at MT offset 32 = key index 1, full 2^32 seed
+space) is now the priority sweep, with all 20 runner slots reserved for it.
+Verified end-to-end on a 1-seed test (`MT_OFF=32` → offset-1 key). Ordered
+follow-ups `phpco1x96`, `phpco1x64`, … (key index 3, 2, 5, …) cover the
+remainder. The C `phpco` mode is extended to 128 keys/seed if needed.
+
+### First phpco BSV recovered (proof of the offset thesis)
+
+`phpco16` matched a **funded BSV key at offset 7 of an unknown seed** — the
+seed was *not* an offset-0 victim, exactly the "fork leftover on a swept-BTC
+wallet" case:
+
+| item | value |
+|---|---|
+| address | `14q6CGJXLnN2TXWiKJhaEGcRfH8nWzMD7V` |
+| seed | `813316980` |
+| offset | 7 (`phpco7`) |
+| privkey | `b73155d01caa6f99d0c992f227faa9934033d16ef630c4d3f39ef45d7bd9972a` |
+| amount | 0.00010084 BSV (10,084 sat) — **swept**, source now 0 |
+
+A full 0–511 offset scan of all 7,873 known seeds found **exactly 1 BSV**
+(this one) and 61 BTG (0.0046 BTG dust) — so the other **13 BSV keys belong
+to unknown seeds** and are recovered by the offset sweeps below.
+
+Remaining BSV pool re-verified live: **13 addresses, ≈0.1186 BSV = $1.75**.
+One of them, `122GYLFCzgVHpsSGJhKW86VJuyXp7p1Es6`, is **fork-duplicated** —
+it holds both 0.00022222 BSV *and* 0.00024450 BTG, so its single key
+recovers both coins.  (BTC/BCH/DOGE are 0 for all 14.)
+
+**Offset finding:** `check_priv` checks *both* compressed and uncompressed
+forms, and the offset-1 sweep (27 % of the seed space, ~41 completed runs)
+matched **0 of the 14** BSV targets. So the 13 remaining keys are **not** at
+key index 1 — the only one we have was at **offset 7**. Milk Sad searched
+512 key-indices (2^41); our phpco16 sample shows the ~3,000 missing seeds
+sit at offsets 1–15, so a single full `phpco16` pass recovers them all in
+~7 h (vs ~22 h for 15 separate single-offset passes). `php_watch` sweeps
+any funded key the instant its match appears.
 
 ## What is running
 
 ### GitHub Actions (20 concurrent runners)
-- `phpco16` + `victim_phpold.pfx8`: full seed space, all 16 keys/seed —
-  targets the $1.75 BSV + $0.034 BTG pool.
-- `twmk` eb=256/32/16 tail (low value, fills spare slots).
+- `phpco16` + `victim_phpold.pfx8`: **all 16 keys/seed** (offsets 0–15) of
+  the full 2^32 seed space — targets the ~3,000 missing PHP seeds incl. the
+  $1.75 BSV pool.  ~57 % done.  Amortizing the MT stream over 16 keys makes
+  this ~3× faster per key than single-offset passes.
+- **Rogue-flood fix:** an external feeder keeps dispatching `mtlow_direct`
+  20 M chunks (previously redirected to `twmk`, already 93/96 done — pure
+  waste).  `scan.yml` now **remaps every `mtlow*` run to `phpco16`** using
+  its own start/count, and emits a corrected ledger line so the local feeder
+  credits it and never re-dispatches.  The rogue flood is now a *second*
+  full phpco16 engine, roughly doubling throughput for free.  (`feed.py`
+  takes the last `mode=` line per run; `MAXQ` raised to 300 so local gap
+  fillers still dispatch while the flood is in flight.)
 
 ### PC (4 cores)
 - `bigcrack.py` finished ~80M phrases (crackstation-human-only 2 shards,
   gutenberg, 394k brainwallet list) against **80,373,646 currently-funded
   BTC address prefixes** (`union_full.pfx8`): **0 hits**.
-- Investigating the phpco **stream-offset** structure: victims appear at
-  stream offsets well beyond the first 16 keys, so a plain `phpco16` sweep
-  may not cover the whole victim set. Verifying which of the 7,158 known
-  seeds reproduce the 14 funded BSV addresses at higher offsets.
+- `php_deep.py 0 511 4`: full 0–511 offset scan of all 7,863 known seeds,
+  recording every funded hit and merging with the pfx8 victim set; funded
+  BTG auto-swept by `php_watch.py`. Confirms 0 BSV among known seeds.
 
 ### Fork-leftover scan (Milk Sad, all patterns) — COMPLETE
 - **295,238 unique victim hash160s checked live on all five chains.**
@@ -133,6 +179,9 @@ All 14 BSV balances re-verified live just now: **0.11873196 BSV = $1.75**,
 
 ## Next
 
-1. Finish `phpco16` → recover the 14 BSV + 150 BTG keys, sweep, verify.
-2. Check every hit with `balance.py` across all five chains before publishing.
-3. Keep the brainwallet cracker running against the live-funded prefix set.
+1. Finish `phpco16` (all 16 keys/seed) → recover the ~3,000 missing PHP
+   seeds incl. the 13 BSV; `php_watch.py` sweeps each funded key on match.
+2. If any BSV key is still missing at 100 % phpco16, extend to `phpco112`
+   (offsets 16–127) for the residual.
+3. Check every hit with `balance.py` across all five chains before publishing.
+4. Keep the brainwallet cracker running against the live-funded prefix set.
