@@ -23,36 +23,44 @@ import rs_campaign as rc
 STATE = r"C:\opt\crypto\hunt\win\rs_drive2_state.json"
 C0_RUNS = r"C:\opt\crypto\hunt\win\c0_runs.json"
 
-MAXKEYS = 2200000000          # keys per chunk that fit in the 355 min job
+MAXKEYS = 1900000000          # keys per chunk that fit in the 355 min job
 NCHUNK = 20
 
-# 16gY6q received 2.001 BTC at 1395038931, sent 1.9999 to 1NUhcfv at
-# 1395042082: the paper wallet was most likely created in that 52 min.
-W1 = 1395038931000
-S1 = 1395042082000 - W1
-# Wider window: 1MdQN99 was funded at 1395037220 (81 min before the target).
-W0 = 1395037220000
-S0 = 1395042082000 - W0
+TX = 1395042082000             # funding tx of 1NUhcfv (block 290976)
+# Withdrawal pipeline: 1MdQN99 funded 1395037220 -> 16gY6q 1395038931 ->
+# 1NUhcfv 1395042082.  A user who generated a fresh web wallet and then
+# withdrew would have created the key shortly *before* the pipeline started,
+# so the 90 min ending at the payout is the highest-probability window.
+WBASE = TX - 5400000
+WSPAN = 5400000
 
 # Validated by jsbn_test.js (node 0.11.6): p=1797075869888, d0=78,
 # d1=1624, sr=2  ->  360d6e7d...346  ->  17znN2JEXoGeCucMKNBkXbzhkqSfi5eEru
+# jsbn1.txt: T0=1797075869966 T1=1797075871512 (gap 1546), PRIV 32950299...,
+# ADDR 1Nyoh6t7Vsu1G3jtRNzcLRNLjoJniNSq8U (hash160 f118e94d...).
+# validate2.py: p=1797075869888, sr=2, d0=78, T1-p=1624 => gap=1546.
 SELFTEST = dict(tag="Z0", base=1797075869888, span=1, d0min=78, d0max=78,
-                d1min=1624, d1max=1624, sr=2, sm=0,
-                target="4cbe54c92e1cd053f0fb580743a6e61ae89c1eb2")
+                d1min=1546, d1max=1546, sr=2, sm=0,
+                target="f118e94d9963a5dd2cc4ff65d2f293e93df86af0")
 
-# Ordered by probability density: d0 (renderer start -> script) ~ 50-500 ms,
-# d1 (script -> keygen) ~ 5-100 ms once V8's Date cache is warm.
+# Ordered by probability density.  d0 = renderer start -> bitcoinjs eval
+# (page load, ~50-1000 ms); d1 = eval -> first getByte (auto-generate = ms,
+# click = seconds).  sr = rand() draws before the context MWC seed (2 on
+# Windows V8 3.20; 1/3 are cheap alternates).
 STAGES = [
     # One-key CI check of the whole pipeline (known key from node 0.11.6).
     SELFTEST,
-    dict(tag="A", base=W1, span=S1, d0min=0, d0max=400, d1min=0, d1max=48, sr=2, sm=0),
-    dict(tag="B", base=W1, span=S1, d0min=0, d0max=400, d1min=49, d1max=160, sr=2, sm=0),
-    dict(tag="D", base=W0, span=S0, d0min=0, d0max=400, d1min=0, d1max=160, sr=2, sm=0),
-    dict(tag="C", base=W1, span=S1, d0min=401, d0max=1000, d1min=0, d1max=160, sr=2, sm=0),
-    dict(tag="E", base=W1, span=S1, d0min=0, d0max=400, d1min=161, d1max=600, sr=2, sm=0),
-    dict(tag="F", base=W1, span=S1, d0min=1001, d0max=2000, d1min=0, d1max=160, sr=2, sm=0),
-    # Alternate skiprand: a renderer that never used the private RNG first.
-    dict(tag="G", base=W1, span=S1, d0min=0, d0max=400, d1min=0, d1max=160, sr=0, sm=0),
+    # Core bet: auto-generating page, d1 <= 48 ms, 90 min ending at payout.
+    dict(tag="A", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=2, sm=0),
+    # Same window, wider click delay (up to 200 ms).
+    dict(tag="B", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=49, d1max=200, sr=2, sm=0),
+    # skiprand alternates for the cheap core region.
+    dict(tag="C", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=1, sm=0),
+    dict(tag="D", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=0, d1max=48, sr=3, sm=0),
+    # Slow page load (up to 3 s) with the core d1.
+    dict(tag="E", base=WBASE, span=WSPAN, d0min=1001, d0max=3000, d1min=0, d1max=48, sr=2, sm=0),
+    # Long click delay (0.2-0.6 s) for the core window.
+    dict(tag="F", base=WBASE, span=WSPAN, d0min=0, d0max=1000, d1min=201, d1max=600, sr=2, sm=0),
 ]
 
 
@@ -118,7 +126,7 @@ def collect_c0(st):
 
 
 def run_batch(stage, base, span):
-    tag = "%s@%d" % (stage["tag"], base)
+    tag = "%s@%d" % (stage["tag"], stage["base"] + base)
     nch = max(1, min(NCHUNK, span))
     per = span // nch
     nkeys = (stage["d0max"] - stage.get("d0min", 0) + 1) * \
@@ -194,7 +202,7 @@ def main():
             if key in st["done"]:
                 off += span
                 continue
-            ok = run_batch(stage, stage["base"] + off, span)
+            ok = run_batch(stage, off, span)
             if not ok:
                 break
             st["done"].append(key)

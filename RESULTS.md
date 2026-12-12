@@ -16,29 +16,47 @@ Updated 2026-12-12 (UTC). All values in **coins + live USD**, never satoshi.
 
 The `rsjs` scanner is no longer a guess. **Node 0.11.6 (V8 3.20.14.1 — the
 same engine as Chrome 30)** running the real `bitcoinjs-0.1.3-min.js`
-produced private key `360d6e7d…c034346` → `17znN2JEXoGeCucMKNBkXbzhkqSfi5eEru`.
-Replaying the scanner model with `p = T0 − 78 ms`, `skiprand = 2`,
-`d1 = 1624 ms` reproduces that exact key.
+produced, in run `jsbn1.txt`:
 
-Two independent proofs:
+| item | value |
+|---|---|
+| T0 (library eval) | `1797075869966` |
+| T1 (first `getByte`) | `1797075871512` |
+| process start `p` | `1797075869888` |
+| `d0 = T0 − p` | `78` ms |
+| `d1 = T1 − T0` | `1546` ms |
+| `skiprand` | `2` |
+| private key | `32950299e9079b0b33407b8aa10c976b0c3b97b0d074c6edcb7badaa6f22f81` |
+| address | `1Nyoh6t7Vsu1G3jtRNzcLRNLjoJniNSq8U` |
+
+`validate2.py` replays `rsmodel.key(p, 1, T0−p, T1−p, sr=2)` and reproduces
+that exact key; the CI selftest stage `Z0` checks the same vector through the
+C scanner. Two independent proofs:
 
 | proof | result |
 |---|---|
 | 256-byte pool vs real V8 3.20 | matched at `p = T0 − 93 ms`, `sr = 2` |
-| full private key vs real bitcoinjs 0.1.3 | matched at `p = T0 − 78 ms`, `sr = 2`, `d1 = 1624` |
+| full private key vs real bitcoinjs 0.1.3 | matched at `p = T0 − 78 ms`, `sr = 2`, gap `1546` |
 
 Consequences for the sweep:
 
 - the `srand()` seed is the **process start in ms**, not the script time;
 - Windows V8 consumes **2 `rand()` draws** (isolate hash seed) before the
   page's context MWC seed, so `skiprand = 2`;
-- `d0 = T0 − p` and `d1 = T1 − T0` are genuine 1 ms-resolution unknowns;
-- with V8's Date cache warm (always true inside Chrome), `d1 ≈ 15 ms`,
-  not the ~2 s first-Date warm-up seen in a bare Node process.
+- `d0 = T0 − p` (page load) and `d1 = T1 − T0` (eval → keygen) are genuine
+  1 ms-resolution unknowns;
+- with V8's Date cache warm (always true inside Chrome), the bare-Node
+  ~1.5 s first-`Date` warm-up disappears, so `d1` is small for an
+  auto-generating page and seconds for a click-to-generate page.
 
-Target `1NUhcfv…` is now swept as a 3-D grid over the 52 min before its
-funding tx (`1395038931 → 1395042082`): `d0 0–2000`, `d1 0–600`, `sr = 2`,
-in cheapest-first batches (`tools/win/rs_drive2.py`).
+Target `1NUhcfv…` is swept as a 3-D grid over the **90 min ending at the
+payout** (`1395034882 → 1395042082`), which contains the withdrawal pipeline
+(`1MdQN99` funded `1395037220` → `16gY6q` `1395038931` → `1NUhcfv`
+`1395042082`).  Stages in `tools/win/rs_drive2.py`, ordered by probability:
+`A` (d0 0–1000, d1 0–48), `B` (d1 49–200), `C`/`D` (skiprand 1/3), `E`
+(d0 1001–3000), `F` (d1 201–600).  Every generated key is also checked
+against the full 80,373,646-prefix funded set, so any Randstorm victim in
+the window is caught, not only `1NUhcfv`.
 
 ## ✅ RECOVERED & CONFIRMED: 12W54 (the big one)
 
